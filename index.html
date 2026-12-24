@@ -3,14 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EKSTRAK GAMBAR JSON</title>
+    <title>EKSTRAK GAMBAR JSON — FINAL</title>
+    <!-- Font Inter untuk tampilan modern & rapi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS untuk Ekspor Excel -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- JSZip untuk Ekspor File JSON Terpisah dalam Format ZIP -->
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <!-- Tesseract.js v5 untuk Ekstraksi Teks (OCR) Paralel di Browser -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                    },
                     colors: {
                         primary: '#1e40af',
                         success: '#16a34a',
@@ -23,292 +35,2664 @@
         }
     </script>
 </head>
-<body class="bg-gray-100 min-h-screen py-6 px-4">
-    <!-- Notifikasi -->
-    <div id="notifikasi" class="fixed top-4 right-4 z-50 hidden transition-all duration-300 max-w-xs">
-        <div id="notifikasiBox" class="px-5 py-3 rounded-lg shadow-lg">
-            <p id="notifikasiTeks" class="text-sm font-medium"></p>
+<body class="bg-slate-100 text-slate-800 min-h-screen py-4 px-3 sm:py-6 sm:px-6 font-sans antialiased">
+    <!-- Notifikasi Toast (pengganti alert) -->
+    <div id="notifikasi" class="fixed top-4 right-4 left-4 sm:left-auto z-[60] hidden transition-all duration-300 sm:max-w-sm">
+        <div id="notifikasiBox" class="px-4 py-3 rounded-xl shadow-lg border flex items-start justify-between gap-3">
+            <p id="notifikasiTeks" class="text-sm font-medium leading-snug"></p>
+            <button type="button" onclick="tutupNotifikasi()" class="text-current opacity-70 hover:opacity-100 text-lg leading-none px-1" aria-label="Tutup">&times;</button>
         </div>
     </div>
 
-    <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-lg p-6">
-        <h1 class="text-2xl font-bold text-center text-primary mb-6">🚗 EKSTRAK GAMBAR JSON</h1>
-        
-        <!-- ⚠️ Informasi Batas -->
-        <div class="bg-blue-50 border-l-4 border-blue-500 p-3 mb-4 text-sm text-blue-700">
-            💡 <strong>Saran:</strong> Disarankan memproses <strong>50–100 file</strong> per sesi agar lancar. 
-            Maksimal didukung: <strong>500 file</strong>. Jangan tutup halaman saat proses berjalan ya bos!
+    <!-- Container Utama -->
+    <div class="max-w-7xl mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-4 sm:p-6 lg:p-8">
+        <!-- Header Aplikasi -->
+        <div class="text-center mb-5">
+            <div class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full px-3 py-1 text-[11px] font-semibold mb-2">
+                <span>⚡ Versi Final</span>
+                <span class="text-indigo-300">•</span>
+                <span>OCR Paralel + Dual-Pass + Jalur Teks 0% Error</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-primary tracking-tight">🚗 EKSTRAK GAMBAR JSON</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Ekstrak data kendaraan dari screenshot (OCR cepat &amp; akurat), teks/chat `.txt`, atau impor JSON ke Excel</p>
         </div>
 
-        <!-- Progress Bar -->
-        <div id="progressSection" class="hidden mb-6 p-4 bg-gray-50 rounded-lg border">
-            <p class="text-sm font-medium text-gray-700 mb-2">⏳ Sedang mengekstrak teks dari gambar...</p>
-            <div class="w-full bg-gray-200 rounded-full h-4 mb-2">
-                <div id="progressBar" class="bg-processing h-4 rounded-full transition-all duration-300" style="width: 0%"></div>
+        <!-- Informasi Singkat -->
+        <div class="bg-blue-50 border-l-4 border-blue-500 rounded-r-xl p-3 sm:p-3.5 mb-4 text-xs sm:text-sm text-blue-900">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                <div>
+                    💡 <strong>Tips Cepat &amp; Akurat:</strong> Jika data masih berupa pesan teks / <em>export chat</em> WA, pakai tombol <strong>📋 Tempel Teks / .TXT</strong> (instan &amp; 0% salah baca).
+                    Untuk gambar, disarankan <strong>50–100 file</strong> per sesi (maks. <strong>500 file</strong>) &amp; jangan pindah tab selama proses berjalan.
+                </div>
             </div>
-            <div class="flex justify-between text-xs text-gray-500">
-                <span id="progressText">0 / 0 file — 0%</span>
+        </div>
+
+        <!-- Panel Pengaturan Optimasi OCR -->
+        <div class="mb-5 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none">
+                        <input type="checkbox" id="optSmartOcr" checked class="w-4 h-4 rounded text-processing focus:ring-processing">
+                        <span>✨ Mode Pintar Screenshot</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none">
+                        <input type="checkbox" id="optDualPass" checked class="w-4 h-4 rounded text-processing focus:ring-processing">
+                        <span>🔁 Dual-Pass Otomatis</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none">
+                        <input type="checkbox" id="optAutoKoreksi" checked class="w-4 h-4 rounded text-processing focus:ring-processing">
+                        <span>🧹 Auto-Koreksi Pola (VIN/NIK/Plat)</span>
+                    </label>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                        <span>⚡ Worker:</span>
+                        <select id="optWorkers" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-processing">
+                            <option value="auto" selected>Auto</option>
+                            <option value="1">1 (Hemat RAM)</option>
+                            <option value="2">2 (HP/Standar)</option>
+                            <option value="3">3 (PC Cepat)</option>
+                            <option value="4">4 (PC Kuat)</option>
+                        </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                        <span>🌐 Model:</span>
+                        <select id="optBahasa" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-processing">
+                            <option value="eng" selected>eng (Cepat &amp; Kode Akurat)</option>
+                            <option value="ind+eng">ind+eng</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Bar & Log Real-Time -->
+        <div id="progressSection" class="hidden mb-5 p-4 bg-slate-50 rounded-xl border border-slate-200 shadow-inner">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                    <p id="progressJudul" class="text-sm font-semibold text-slate-700">⏳ Sedang memproses file...</p>
+                    <span id="progressBadgePhase" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-100 text-purple-700">Pass 1</span>
+                </div>
+                <button type="button" id="btnBatalProses" onclick="mintaBatalkanProses()" class="hidden self-start sm:self-auto bg-red-100 text-red-700 hover:bg-red-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                    ⛔ Batalkan Proses
+                </button>
+            </div>
+            <p id="progressFileAktif" class="text-xs text-slate-500 mb-2 truncate">Menyiapkan...</p>
+            <div class="w-full bg-slate-200 rounded-full h-3.5 mb-2 overflow-hidden">
+                <div id="progressBar" class="bg-processing h-3.5 rounded-full transition-all duration-200 ease-out" style="width: 0%"></div>
+            </div>
+            <div class="flex flex-wrap justify-between gap-2 text-xs text-slate-600 mb-3">
+                <span id="progressText" class="font-medium">0 / 0 file — 0%</span>
                 <span id="perkiraanWaktu">Siap</span>
             </div>
+            <div id="logProses" class="max-h-36 overflow-y-auto bg-white border border-slate-200 rounded-lg p-2.5 text-xs font-mono space-y-1"></div>
         </div>
 
-        <!-- Hasil Ringkasan -->
-        <div id="ringkasanHasil" class="hidden mb-6 p-4 bg-green-50 rounded-lg border border-green-200">
-            <h3 class="font-bold text-green-800 mb-2">✅ Hasil Ekstraksi</h3>
-            <div class="grid grid-cols-3 gap-3 text-sm">
-                <div>
-                    <p class="text-gray-500">Total File</p>
-                    <p id="hasilTotal" class="font-bold text-lg">0</p>
+        <!-- Ringkasan Hasil -->
+        <div id="ringkasanHasil" class="hidden mb-5 p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="ringkasanJudul" class="font-bold text-emerald-800 text-sm sm:text-base">✅ Hasil Proses</h3>
+                <button type="button" onclick="document.getElementById('ringkasanHasil').classList.add('hidden')" class="text-xs text-emerald-700 hover:underline">Sembunyikan</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm">
+                <div class="bg-white rounded-lg p-2.5 border border-emerald-100 text-center">
+                    <p class="text-[11px] text-slate-500">Total File / Data</p>
+                    <p id="hasilTotal" class="font-bold text-lg text-slate-800">0</p>
                 </div>
-                <div>
-                    <p class="text-gray-500">Berhasil</p>
-                    <p id="hasilBerhasil" class="font-bold text-lg text-green-600">0</p>
+                <div class="bg-white rounded-lg p-2.5 border border-emerald-100 text-center">
+                    <p class="text-[11px] text-slate-500">Berhasil</p>
+                    <p id="hasilBerhasil" class="font-bold text-lg text-emerald-600">0</p>
                 </div>
-                <div>
-                    <p class="text-gray-500">Gagal</p>
+                <div class="bg-white rounded-lg p-2.5 border border-amber-100 text-center">
+                    <p class="text-[11px] text-slate-500">Perlu Dicek</p>
+                    <p id="hasilPerluCek" class="font-bold text-lg text-amber-600">0</p>
+                </div>
+                <div class="bg-white rounded-lg p-2.5 border border-red-100 text-center">
+                    <p class="text-[11px] text-slate-500">Gagal / Kosong</p>
                     <p id="hasilGagal" class="font-bold text-lg text-red-600">0</p>
                 </div>
             </div>
+            <p id="hasilWaktuTotal" class="text-[11px] text-emerald-700 mt-2.5 font-medium hidden"></p>
         </div>
 
-        <!-- Tombol Aksi -->
-        <div class="flex flex-wrap gap-3 mb-6">
-            <label class="bg-processing text-white px-4 py-2 rounded-lg hover:bg-purple-800 transition font-medium cursor-pointer">
-                🖼️ Pilih Gambar (Maks 500)
+        <!-- Tombol Aksi Utama (Responsif & Nyaman untuk Sentuhan) -->
+        <div class="flex flex-wrap gap-2 mb-5">
+            <label class="inline-flex items-center justify-center bg-processing text-white px-3.5 py-2.5 rounded-xl hover:bg-purple-800 active:scale-[0.98] transition text-xs sm:text-sm font-medium cursor-pointer shadow-sm">
+                🖼️ Pilih Gambar (OCR)
                 <input type="file" id="gambarInput" accept="image/*" multiple class="hidden">
             </label>
-            <label class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition font-medium cursor-pointer">
-                📂 Impor File JSON
-                <input type="file" id="fileInput" accept=".json" multiple class="hidden">
+            <button type="button" onclick="bukaModalTeks()" class="inline-flex items-center justify-center bg-teal-600 text-white px-3.5 py-2.5 rounded-xl hover:bg-teal-700 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm">
+                📋 Tempel Teks / .TXT
+            </button>
+            <label class="inline-flex items-center justify-center bg-blue-600 text-white px-3.5 py-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition text-xs sm:text-sm font-medium cursor-pointer shadow-sm">
+                📂 Impor JSON
+                <input type="file" id="fileInput" accept=".json,application/json,text/plain" multiple class="hidden">
             </label>
-            <button onclick="eksporJSON()" class="bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600 transition font-medium">
+            <button type="button" onclick="eksporJSON()" class="bg-amber-500 text-white px-3.5 py-2.5 rounded-xl hover:bg-amber-600 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm">
                 📤 Ekspor JSON
             </button>
-            <button onclick="simpanKeExcel()" class="bg-success text-white px-4 py-2 rounded-lg hover:bg-green-700 transition font-medium">
-                📥 Simpan ke Excel
+            <button type="button" id="btnEksporZip" onclick="eksporJSONZip()" class="bg-orange-600 text-white px-3.5 py-2.5 rounded-xl hover:bg-orange-700 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+                🗜️ Ekspor ZIP
             </button>
-            <button onclick="tambahBaris()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition font-medium">
+            <button type="button" onclick="salinJSON()" class="bg-slate-700 text-white px-3.5 py-2.5 rounded-xl hover:bg-slate-800 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm">
+                📑 Salin JSON
+            </button>
+            <button type="button" onclick="simpanKeExcel()" class="bg-success text-white px-3.5 py-2.5 rounded-xl hover:bg-green-700 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm">
+                📥 Simpan Excel
+            </button>
+            <button type="button" onclick="bukaModalTambah()" class="bg-indigo-600 text-white px-3.5 py-2.5 rounded-xl hover:bg-indigo-700 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm">
                 ➕ Tambah Data
             </button>
-            <button onclick="hapusSemua()" class="bg-danger text-white px-4 py-2 rounded-lg hover:bg-red-600 transition font-medium">
+            <button type="button" onclick="konfirmasiHapusSemua()" class="bg-danger text-white px-3.5 py-2.5 rounded-xl hover:bg-red-700 active:scale-[0.98] transition text-xs sm:text-sm font-medium shadow-sm">
                 🗑️ Hapus Semua
             </button>
         </div>
 
-        <!-- Tabel Data -->
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm border-collapse">
+        <!-- Bar Pencarian, Filter Perlu Dicek & Info Jumlah -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+            <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                <div class="relative flex-1 sm:flex-none sm:w-72 md:w-80">
+                    <input type="text" id="inputCari" oninput="renderTabel()" placeholder="Cari Plat, Nama, NIK, Rangka, Mesin..."
+                        class="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50">
+                    <span class="absolute left-3 top-2.5 text-slate-400 text-sm">🔍</span>
+                </div>
+                <button type="button" id="btnFilterCek" onclick="toggleFilterCek()"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs sm:text-sm font-medium transition whitespace-nowrap">
+                    <span>⚠️ Perlu Dicek</span>
+                    <span id="badgeJumlahCek" class="bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-full text-[11px] font-bold">0</span>
+                </button>
+            </div>
+            <div class="text-xs sm:text-sm text-slate-600 font-medium">
+                Total Data: <span id="jumlahData" class="font-bold text-primary">0</span>
+                <span id="infoFilter" class="hidden text-slate-500 ml-1"></span>
+            </div>
+        </div>
+
+        <!-- Tabel Data Responsif -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+            <table class="w-full text-xs sm:text-sm border-collapse min-w-[980px]">
                 <thead>
-                    <tr class="bg-gray-800 text-white">
-                        <th class="border px-2 py-3">No. Plat</th>
-                        <th class="border px-2 py-3">Nama Pemilik</th>
-                        <th class="border px-2 py-3">Alamat</th>
-                        <th class="border px-2 py-3">Merek / Tipe</th>
-                        <th class="border px-2 py-3">Tahun</th>
-                        <th class="border px-2 py-3">Warna</th>
-                        <th class="border px-2 py-3">No. Rangka</th>
-                        <th class="border px-2 py-3">No. Mesin</th>
-                        <th class="border px-2 py-3">Tgl. Daftar</th>
-                        <th class="border px-2 py-3">Aksi</th>
+                    <tr class="bg-slate-800 text-white text-left">
+                        <th class="border-b border-slate-700 px-3 py-3 text-center w-12">No</th>
+                        <th class="border-b border-slate-700 px-3 py-3">No. Plat / Status</th>
+                        <th class="border-b border-slate-700 px-3 py-3">Nama Pemilik</th>
+                        <th class="border-b border-slate-700 px-3 py-3">NIK</th>
+                        <th class="border-b border-slate-700 px-3 py-3">Alamat</th>
+                        <th class="border-b border-slate-700 px-3 py-3">Merek / Tipe</th>
+                        <th class="border-b border-slate-700 px-3 py-3">Tahun</th>
+                        <th class="border-b border-slate-700 px-3 py-3">No. Rangka</th>
+                        <th class="border-b border-slate-700 px-3 py-3">No. Mesin</th>
+                        <th class="border-b border-slate-700 px-3 py-3">Tgl. Daftar</th>
+                        <th class="border-b border-slate-700 px-3 py-3 text-center w-32">Aksi</th>
                     </tr>
                 </thead>
-                <tbody id="tabelBody">
+                <tbody id="tabelBody" class="divide-y divide-slate-200 bg-white">
                     <tr>
-                        <td colspan="10" class="border px-4 py-8 text-center text-gray-500">
-                            Belum ada data<br>
-                            Klik tombol 🖼️ <strong>Pilih Gambar</strong> untuk memulai
+                        <td colspan="11" class="px-4 py-10 text-center text-slate-500">
+                            Belum ada data.<br>
+                            Klik <strong>🖼️ Pilih Gambar (OCR)</strong>, <strong>📋 Tempel Teks / .TXT</strong>, atau <strong>📂 Impor JSON</strong> untuk memulai.
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
-        
-        <!-- Jumlah Data -->
-        <div class="mt-4 text-sm text-gray-600">
-            Total Data: <span id="jumlahData">0</span>
+
+        <!-- Keterangan Warna Validasi -->
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400 inline-block"></span> Lolos validasi</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-400 inline-block"></span> Peringatan / keyakinan OCR &lt; 78%</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-100 border border-red-400 inline-block"></span> Anomali pola (cek manual)</span>
+            <span class="inline-flex items-center gap-1"><span class="px-1 rounded bg-purple-100 text-purple-700 font-bold">P2</span> Diperkuat Dual-Pass</span>
+        </div>
+    </div>
+
+    <!-- Modal Impor Teks Langsung / File .TXT (Jalur 0% Error) -->
+    <div id="modalTeks" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-teal-50">
+                <div>
+                    <h2 class="font-bold text-base sm:text-lg text-teal-900">📋 Impor Teks Langsung / File .TXT (0% Error OCR)</h2>
+                    <p class="text-xs text-teal-700">Tempel 1 atau banyak data sekaligus, atau unggah file <em>Export Chat WhatsApp (.txt)</em></p>
+                </div>
+                <button type="button" onclick="tutupModalTeks()" class="text-teal-700 hover:text-teal-950 text-2xl leading-none px-1">&times;</button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition">
+                        📄 Muat File .TXT
+                        <input type="file" id="txtFileInput" accept=".txt,text/plain" multiple class="hidden">
+                    </label>
+                    <span id="infoDeteksiTeks" class="text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full">
+                        Terdeteksi: 0 data
+                    </span>
+                </div>
+                <textarea id="textareaImporTeks" oninput="updateDeteksiTeks()" rows="12"
+                    placeholder="Contoh:&#10;√ NAMA : DRS. H. USMAN YASIN&#10;√ NIK : 1107150202520001&#10;√ NO.PLAT : BL 1767 PF&#10;√ MEREK : TOYOTA&#10;...&#10;(Bisa langsung tempel banyak pesan chat WhatsApp sekaligus)"
+                    class="w-full text-xs sm:text-sm font-mono border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50"></textarea>
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+                <button type="button" onclick="bersihkanTextareaTeks()" class="text-xs text-slate-500 hover:text-red-600 font-medium">
+                    Bersihkan Teks
+                </button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="tutupModalTeks()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 transition">
+                        Batal
+                    </button>
+                    <button type="button" onclick="prosesImporTeks()" class="px-5 py-2 rounded-xl bg-teal-600 text-white text-sm font-medium hover:bg-teal-700 transition shadow-sm">
+                        ⚡ Ekstrak Sekarang
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah / Edit Data Lengkap (18 Field + Pratinjau Gambar Asli + Validasi) -->
+    <div id="modalForm" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h2 id="modalFormJudul" class="font-bold text-base sm:text-lg text-slate-800">➕ Tambah Data Kendaraan</h2>
+                    <span id="modalFormBadgeMeta" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+                </div>
+                <button type="button" onclick="tutupModalForm()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none px-1">&times;</button>
+            </div>
+            <form id="formKendaraan" onsubmit="simpanFormKendaraan(event)" class="flex-1 overflow-y-auto p-4 sm:p-5">
+                <!-- Peringatan validasi otomatis -->
+                <div id="boxPeringatanValidasi" class="hidden mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                    <p class="font-bold mb-1">⚠️ Catatan Pemeriksaan Otomatis:</p>
+                    <ul id="listPeringatanValidasi" class="list-disc pl-5 space-y-0.5"></ul>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Kolom Pratinjau Gambar Asli & Teks OCR (muncul jika tersedia) -->
+                    <div id="kolomReferensiOcr" class="hidden lg:col-span-5 space-y-3">
+                        <div id="boxPreviewGambar" class="hidden bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-center">
+                            <p class="text-[11px] font-semibold text-slate-600 mb-2 text-left">🖼️ Pratinjau Gambar Asli</p>
+                            <img id="previewGambarOcr" src="" alt="Pratinjau gambar sumber"
+                                class="max-h-72 w-auto mx-auto rounded-lg border border-slate-300 shadow-sm object-contain bg-white"
+                                onerror="this.closest('#boxPreviewGambar').classList.add('hidden')">
+                        </div>
+                        <div id="boxTeksOcr" class="hidden bg-purple-50 border border-purple-200 rounded-xl p-3">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-xs font-semibold text-purple-800">📄 Teks Sumber / OCR</span>
+                                <button type="button" onclick="ulangiParsingDariOcr()" class="text-xs bg-purple-600 text-white px-2.5 py-1 rounded-lg hover:bg-purple-700 transition font-medium">
+                                    🔄 Parse Ulang
+                                </button>
+                            </div>
+                            <textarea id="previewTeksOcr" rows="7" class="w-full text-xs font-mono bg-white border border-purple-200 rounded-lg p-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-400"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Kolom Input 18 Field -->
+                    <div id="kolomInputForm" class="lg:col-span-12">
+                        <div id="containerFieldForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    </div>
+                </div>
+            </form>
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+                <button type="button" onclick="jalankanAutoKoreksiForm()" class="text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-2 rounded-xl transition">
+                    🧹 Rapikan &amp; Auto-Koreksi
+                </button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="tutupModalForm()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 transition">
+                        Batal
+                    </button>
+                    <button type="submit" form="formKendaraan" class="px-5 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-blue-900 transition shadow-sm">
+                        💾 Simpan Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Custom (pengganti confirm) -->
+    <div id="modalKonfirmasi" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 p-5 sm:p-6">
+            <h3 id="konfirmasiJudul" class="text-base sm:text-lg font-bold text-slate-800 mb-2">Konfirmasi</h3>
+            <p id="konfirmasiPesan" class="text-sm text-slate-600 mb-5"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="tutupModalKonfirmasi()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 transition">
+                    Batal
+                </button>
+                <button type="button" id="btnKonfirmasiYa" onclick="eksekusiKonfirmasi()" class="px-4 py-2 rounded-xl bg-danger text-white text-sm font-medium hover:bg-red-700 transition">
+                    Ya, Lanjutkan
+                </button>
+            </div>
         </div>
     </div>
 
     <script>
-        let dataKendaraan = [];
-        let sedangMemproses = false;
+        // ============================================================
+        // 1. KONSTANTA & STATE APLIKASI
+        // ============================================================
+        const STORAGE_KEY = 'dataKendaraan';
+        const MAX_FILES = 500;
+        const PASS1_TARGET_WIDTH = 1020;  // Lebar optimal cepat & tajam untuk screenshot
+        const PASS1_MAX_DIM = 1850;
+        const PASS2_TARGET_WIDTH = 1420;  // Lebar ekstra untuk file anomali (Dual-Pass)
+        const PASS2_MAX_DIM = 2250;
+        const CONFIDENCE_WARN_THRESHOLD = 78;
 
         const FIELD_KEYS = [
-            "No. Plat", "Nama Pemilik", "Alamat", "NIK", "No. HP", 
-            "Pekerjaan", "Merek", "Tipe", "Tahun", "Warna", "Silinder", 
-            "Roda", "No. Rangka", "No. Mesin", "No. BPKB", "No. STNK", 
+            "No. Plat", "Nama Pemilik", "Alamat", "NIK", "No. HP",
+            "Pekerjaan", "Merek", "Tipe", "Tahun", "Warna", "Silinder",
+            "Roda", "No. Rangka", "No. Mesin", "No. BPKB", "No. STNK",
             "APM", "Tgl. Daftar"
         ];
 
-        // === NOTIFIKASI ===
+        // Alias nama kolom untuk impor JSON fleksibel (case-insensitive)
+        const FIELD_ALIASES = {
+            "No. Plat": ["no. plat", "no plat", "no.plat", "no_plat", "noplat", "nopol", "plat", "no_polisi", "nomor polisi", "plate", "license_plate"],
+            "Nama Pemilik": ["nama pemilik", "nama_pemilik", "pemilik", "nama", "owner", "name"],
+            "Alamat": ["alamat", "address", "alamat_pemilik", "alamat lengkap"],
+            "NIK": ["nik", "no_ktp", "no. ktp", "ktp", "no ktp"],
+            "No. HP": ["no. hp", "no hp", "no.hp", "no_hp", "nohp", "hp", "mssdn", "msisdn", "telepon", "telp", "no_telp", "phone", "wa", "whatsapp"],
+            "Pekerjaan": ["pekerjaan", "profesi", "job", "occupation"],
+            "Merek": ["merek", "merk", "brand", "make"],
+            "Tipe": ["tipe", "type", "model", "varian"],
+            "Tahun": ["tahun", "thn", "tahun_pembuatan", "tahun_buat", "year"],
+            "Warna": ["warna", "color", "colour"],
+            "Silinder": ["silinder", "isi_silinder", "isi silinder", "cc", "cylinder"],
+            "Roda": ["roda", "jumlah_roda", "jml_roda", "wheels"],
+            "No. Rangka": ["no. rangka", "no rangka", "no.rangka", "no_rangka", "norangka", "noka", "rangka", "chassis", "vin"],
+            "No. Mesin": ["no. mesin", "no mesin", "no.mesin", "no_mesin", "nomesin", "nosin", "mesin", "engine_no", "engine"],
+            "No. BPKB": ["no. bpkb", "no bpkb", "no.bpkb", "no_bpkb", "bpkb"],
+            "No. STNK": ["no. stnk", "no stnk", "no.stnk", "no_stnk", "stnk"],
+            "APM": ["apm", "agen", "dealer"],
+            "Tgl. Daftar": ["tgl. daftar", "tgl daftar", "tgl.daftar", "tgl_daftar", "tanggal daftar", "tgl_reg", "tgl. reg", "tgl registrasi", "tanggal_registrasi", "reg_date"]
+        };
+
+        const ALIAS_LOOKUP = {};
+        for (const [canonical, aliases] of Object.entries(FIELD_ALIASES)) {
+            ALIAS_LOOKUP[canonical.toLowerCase().trim()] = canonical;
+            ALIAS_LOOKUP[canonical.toLowerCase().replace(/[^a-z0-9]/g, '')] = canonical;
+            for (const alias of aliases) {
+                ALIAS_LOOKUP[alias.toLowerCase().trim()] = canonical;
+                ALIAS_LOOKUP[alias.toLowerCase().replace(/[^a-z0-9]/g, '')] = canonical;
+            }
+        }
+
+        // State utama
+        let dataKendaraan = [];
+        let sedangMemproses = false;
+        let batalkanProses = false;
+        let activeScheduler = null;
+        let editIndex = -1;
+        let confirmCallback = null;
+        let notifikasiTimer = null;
+        let hanyaTampilPerluCek = false;
+
+        // Metadata internal (TIDAK ikut diekspor ke JSON / Excel / localStorage)
+        // Struktur value: { source: 'ocr'|'text'|'json'|'manual', rawText, confidence, passUsed, fileName, thumbUrl, issues }
+        const metaStore = new Map();
+
+        // ============================================================
+        // 2. UTILITAS UMUM
+        // ============================================================
+        function escapeHtml(str) {
+            return String(str === null || str === undefined ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatDurasi(detik) {
+            const total = Math.max(0, Math.round(Number(detik) || 0));
+            if (total < 60) return `${total} dtk`;
+            const menit = Math.floor(total / 60);
+            const sisa = total % 60;
+            return sisa > 0 ? `${menit} mnt ${sisa} dtk` : `${menit} mnt`;
+        }
+
+        function bersihkanNilai(val) {
+            if (val === null || val === undefined) return '-';
+            const s = String(val).replace(/\s+/g, ' ').trim();
+            return s ? s : '-';
+        }
+
+        function buatRecordKosong() {
+            const rec = {};
+            for (const key of FIELD_KEYS) rec[key] = '-';
+            return rec;
+        }
+
+        function ambilFieldMurni(obj) {
+            const hasil = buatRecordKosong();
+            if (!obj || typeof obj !== 'object') return hasil;
+            for (const key of FIELD_KEYS) {
+                hasil[key] = bersihkanNilai(obj[key]);
+            }
+            return hasil;
+        }
+
+        function apakahRecordValid(rec) {
+            if (!rec || typeof rec !== 'object') return false;
+            return FIELD_KEYS.some(key => {
+                const val = rec[key];
+                return val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '-';
+            });
+        }
+
+        function hitungJumlahFieldTerisi(rec) {
+            let n = 0;
+            for (const key of FIELD_KEYS) {
+                if (rec && rec[key] && rec[key] !== '-') n++;
+            }
+            return n;
+        }
+
+        function lepasThumbUrl(item) {
+            const meta = metaStore.get(item);
+            if (meta && meta.thumbUrl) {
+                try {
+                    URL.revokeObjectURL(meta.thumbUrl);
+                } catch (e) {
+                    // Abaikan jika URL sudah dilepas
+                }
+                meta.thumbUrl = null;
+            }
+        }
+
+        function deteksiJumlahWorker() {
+            const pilihan = document.getElementById('optWorkers')?.value || 'auto';
+            if (pilihan !== 'auto') {
+                return Math.max(1, Math.min(4, parseInt(pilihan, 10) || 2));
+            }
+            const cores = Number(navigator.hardwareConcurrency || 4);
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+            if (isMobile) return 2;
+            if (cores >= 6) return 3;
+            return Math.max(1, Math.min(2, Math.floor(cores / 2)));
+        }
+
+        function ambilBahasaOcr() {
+            return document.getElementById('optBahasa')?.value || 'eng';
+        }
+
+        // ============================================================
+        // 3. NOTIFIKASI, PROGRESS BAR, LOG & RINGKASAN
+        // ============================================================
         function tampilkanNotifikasi(pesan, jenis = 'success') {
             const notifikasi = document.getElementById('notifikasi');
             const box = document.getElementById('notifikasiBox');
             const teks = document.getElementById('notifikasiTeks');
-            
-            box.classList.remove('bg-green-100', 'text-green-800', 'bg-amber-100', 'text-amber-800', 'bg-red-100', 'text-red-800', 'bg-purple-100', 'text-purple-800');
-            
+
+            box.className = 'px-4 py-3 rounded-xl shadow-lg border flex items-start justify-between gap-3';
             if (jenis === 'success') {
-                box.classList.add('bg-green-100', 'text-green-800');
+                box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
             } else if (jenis === 'warning') {
-                box.classList.add('bg-amber-100', 'text-amber-800');
+                box.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
             } else if (jenis === 'error') {
-                box.classList.add('bg-red-100', 'text-red-800');
+                box.classList.add('bg-red-50', 'text-red-800', 'border-red-200');
             } else if (jenis === 'processing') {
-                box.classList.add('bg-purple-100', 'text-purple-800');
+                box.classList.add('bg-purple-50', 'text-purple-800', 'border-purple-200');
+            } else {
+                box.classList.add('bg-slate-50', 'text-slate-800', 'border-slate-200');
             }
-            
+
             teks.textContent = pesan;
             notifikasi.classList.remove('hidden');
-            setTimeout(() => notifikasi.classList.add('hidden'), 5000);
+
+            if (notifikasiTimer) clearTimeout(notifikasiTimer);
+            notifikasiTimer = setTimeout(tutupNotifikasi, 5000);
         }
 
-        // === PROGRESS BAR ===
-        function tampilkanProgress(show, selesai = 0, total = 0, pesan = '') {
+        function tutupNotifikasi() {
+            document.getElementById('notifikasi').classList.add('hidden');
+            if (notifikasiTimer) {
+                clearTimeout(notifikasiTimer);
+                notifikasiTimer = null;
+            }
+        }
+
+        function tampilkanProgress(show, opsi = {}) {
             const section = document.getElementById('progressSection');
+            const judulEl = document.getElementById('progressJudul');
+            const phaseEl = document.getElementById('progressBadgePhase');
+            const fileAktifEl = document.getElementById('progressFileAktif');
             const bar = document.getElementById('progressBar');
             const text = document.getElementById('progressText');
             const estimasi = document.getElementById('perkiraanWaktu');
-            
-            if (show) {
-                section.classList.remove('hidden');
-                const persen = total > 0 ? Math.round((selesai / total) * 100) : 0;
-                bar.style.width = persen + '%';
-                text.textContent = `${selesai} / ${total} file — ${persen}%`;
-                estimasi.textContent = pesan;
-            } else {
+            const btnBatal = document.getElementById('btnBatalProses');
+
+            if (!show) {
                 section.classList.add('hidden');
+                return;
+            }
+
+            section.classList.remove('hidden');
+            if (opsi.judul !== undefined) judulEl.textContent = opsi.judul;
+            if (opsi.phase !== undefined) {
+                if (opsi.phase) {
+                    phaseEl.textContent = opsi.phase;
+                    phaseEl.classList.remove('hidden');
+                } else {
+                    phaseEl.classList.add('hidden');
+                }
+            }
+            if (opsi.fileAktif !== undefined) fileAktifEl.textContent = opsi.fileAktif;
+
+            const selesai = Number(opsi.selesai || 0);
+            const total = Number(opsi.total || 0);
+            const persen = typeof opsi.persenCustom === 'number'
+                ? Math.max(0, Math.min(100, Math.round(opsi.persenCustom)))
+                : (total > 0 ? Math.max(0, Math.min(100, Math.round((selesai / total) * 100))) : 0);
+
+            bar.style.width = `${persen}%`;
+            text.textContent = `${selesai} / ${total} file — ${persen}%`;
+            if (opsi.pesan !== undefined) estimasi.textContent = opsi.pesan;
+            if (typeof opsi.tampilBatal === 'boolean') {
+                btnBatal.classList.toggle('hidden', !opsi.tampilBatal);
             }
         }
 
-        // === RINGKASAN HASIL ===
-        function tampilkanRingkasan(total, berhasil, gagal) {
-            const el = document.getElementById('ringkasanHasil');
-            el.classList.remove('hidden');
-            document.getElementById('hasilTotal').textContent = total;
-            document.getElementById('hasilBerhasil').textContent = berhasil;
-            document.getElementById('hasilGagal').textContent = gagal;
+        function bersihkanLogProses() {
+            const logEl = document.getElementById('logProses');
+            if (logEl) logEl.innerHTML = '';
         }
 
-        // === SIMPAN & MUAT DATA ===
-        function muatData() {
-            const simpanan = localStorage.getItem('dataKendaraan');
-            if (simpanan) {
+        function tambahLogProses(pesan, tipe = 'info') {
+            const logEl = document.getElementById('logProses');
+            if (!logEl) return;
+
+            // Batasi jumlah DOM baris log agar tetap ringan pada 500 file
+            while (logEl.children.length > 250) {
+                logEl.removeChild(logEl.firstChild);
+            }
+
+            const baris = document.createElement('div');
+            baris.className = tipe === 'ok' ? 'text-emerald-700'
+                : tipe === 'warn' ? 'text-amber-700'
+                : tipe === 'err' ? 'text-red-700'
+                : 'text-slate-600';
+
+            const jam = new Date().toTimeString().slice(0, 8);
+            baris.textContent = `[${jam}] ${pesan}`;
+            logEl.appendChild(baris);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        async function mintaBatalkanProses() {
+            if (!sedangMemproses || batalkanProses) return;
+            batalkanProses = true;
+            document.getElementById('btnBatalProses').classList.add('hidden');
+            tambahLogProses('Membatalkan proses OCR...', 'warn');
+            tampilkanProgress(true, {
+                pesan: 'Membatalkan...',
+                fileAktif: 'Menghentikan seluruh worker OCR...'
+            });
+
+            if (activeScheduler) {
+                const sch = activeScheduler;
+                activeScheduler = null;
                 try {
-                    dataKendaraan = JSON.parse(simpanan);
+                    await sch.terminate();
                 } catch (e) {
-                    dataKendaraan = [];
+                    console.warn('Scheduler sudah dihentikan:', e);
                 }
+            }
+        }
+
+        function tampilkanRingkasan(total, berhasil, perluCek, gagal, judul = '✅ Hasil Proses', catatanWaktu = '') {
+            const el = document.getElementById('ringkasanHasil');
+            el.classList.remove('hidden');
+            document.getElementById('ringkasanJudul').textContent = judul;
+            document.getElementById('hasilTotal').textContent = total;
+            document.getElementById('hasilBerhasil').textContent = berhasil;
+            document.getElementById('hasilPerluCek').textContent = perluCek;
+            document.getElementById('hasilGagal').textContent = gagal;
+
+            const waktuEl = document.getElementById('hasilWaktuTotal');
+            if (catatanWaktu) {
+                waktuEl.textContent = catatanWaktu;
+                waktuEl.classList.remove('hidden');
+            } else {
+                waktuEl.classList.add('hidden');
+            }
+        }
+
+        // ============================================================
+        // 4. AUTO-KOREKSI POLA (FIELD-AWARE) & VALIDASI KUALITAS
+        // ============================================================
+        function gantiHurufKeAngka(str) {
+            return String(str || '')
+                .toUpperCase()
+                .replace(/[OQ]/g, '0')
+                .replace(/[IL\|]/g, '1')
+                .replace(/S/g, '5')
+                .replace(/B/g, '8')
+                .replace(/Z/g, '2')
+                .replace(/G/g, '6');
+        }
+
+        function gantiAngkaKeHuruf(str) {
+            return String(str || '')
+                .toUpperCase()
+                .replace(/0/g, 'O')
+                .replace(/1/g, 'I')
+                .replace(/5/g, 'S')
+                .replace(/8/g, 'B')
+                .replace(/2/g, 'Z');
+        }
+
+        function koreksiPlatIndonesia(val) {
+            const s = bersihkanNilai(val).toUpperCase().replace(/[^A-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+            if (!s || s === '-') return '-';
+
+            const bagian = s.split(' ').filter(Boolean);
+            if (bagian.length >= 2 && bagian.length <= 3) {
+                const depan = gantiAngkaKeHuruf(bagian[0]).replace(/[^A-Z]/g, '');
+                const tengah = gantiHurufKeAngka(bagian[1]).replace(/[^0-9]/g, '');
+                const belakang = bagian[2] ? gantiAngkaKeHuruf(bagian[2]).replace(/[^A-Z]/g, '') : '';
+                if (/^[A-Z]{1,2}$/.test(depan) && /^[0-9]{1,4}$/.test(tengah) && /^[A-Z]{0,3}$/.test(belakang)) {
+                    return [depan, tengah, belakang].filter(Boolean).join(' ');
+                }
+            }
+
+            // Format rapat tanpa spasi (misal: "BL1196JH" atau "AD1")
+            const rapat = s.replace(/\s+/g, '');
+            const mBersih = rapat.match(/^([A-Z]{1,2})([0-9]{1,4})([A-Z]{0,3})$/);
+            if (mBersih) return rapat;
+
+            // Pemulihan ringan karakter mirip pada plat rapat
+            const mKasar = rapat.match(/^([A-Z0-9]{1,2}?)([0-9OILQSBZ]{1,4})([A-Z0-9]{0,3})$/);
+            if (mKasar) {
+                const depan = gantiAngkaKeHuruf(mKasar[1]).replace(/[^A-Z]/g, '');
+                const tengah = gantiHurufKeAngka(mKasar[2]).replace(/[^0-9]/g, '');
+                const belakang = gantiAngkaKeHuruf(mKasar[3]).replace(/[^A-Z]/g, '');
+                if (/^[A-Z]{1,2}$/.test(depan) && /^[0-9]{1,4}$/.test(tengah) && /^[A-Z]{0,3}$/.test(belakang)) {
+                    return `${depan}${tengah}${belakang}`;
+                }
+            }
+            return s;
+        }
+
+        function koreksiNik(val) {
+            const s = bersihkanNilai(val).toUpperCase().replace(/\s+/g, '').replace(/[\.\,]+$/g, '');
+            if (!s || s === '-') return '-';
+
+            // Pertahankan akhiran masking seperti "17103270977XXXX" atau "****"
+            const mMask = s.match(/^([A-Z0-9]+)([X\*]{2,})$/);
+            if (mMask) {
+                const prefiks = gantiHurufKeAngka(mMask[1]).replace(/[^0-9]/g, '');
+                return `${prefiks}${mMask[2]}`;
+            }
+
+            // Jika seluruhnya kandidat angka/typo OCR
+            const hanyaDigit = gantiHurufKeAngka(s).replace(/[^0-9]/g, '');
+            return hanyaDigit.length >= 8 ? hanyaDigit : s;
+        }
+
+        function koreksiNoRangka(val) {
+            const s = bersihkanNilai(val).toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (!s || s === '-') return '-';
+            // Standar VIN ISO 3779 tidak pernah mengandung huruf I, O, atau Q
+            return s.replace(/[OQ]/g, '0').replace(/I/g, '1');
+        }
+
+        function koreksiTahun(val) {
+            const s = bersihkanNilai(val).replace(/\s+/g, '');
+            if (!s || s === '-') return '-';
+            const kandidat = gantiHurufKeAngka(s);
+            const m = kandidat.match(/([12][0-9]{3})/);
+            return m ? m[1] : s;
+        }
+
+        function normalisasiSilinder(val) {
+            const s = bersihkanNilai(val);
+            if (s === '-') return '-';
+            const kandidat = gantiHurufKeAngka(s.replace(/cc/gi, '')).replace(/[^0-9]/g, '');
+            const angka = parseInt(kandidat, 10);
+            if (!isNaN(angka) && angka >= 50 && angka <= 9999) {
+                return `${angka}cc`;
+            }
+            const m = s.match(/([0-9]{2,5})\s*(?:cc)?/i);
+            return m ? `${m[1]}cc` : s.toUpperCase();
+        }
+
+        function normalisasiNoHp(val) {
+            const s = bersihkanNilai(val);
+            if (s === '-') return '-';
+            // Buang titik/garis liar akibat garis bawah putus-putus WhatsApp
+            const bersih = s.replace(/[\.\_\s]+/g, '');
+            if (/^[\-]+$/.test(bersih)) return '-';
+            const adaPlus = bersih.startsWith('+');
+            const digit = gantiHurufKeAngka(bersih).replace(/[^0-9]/g, '');
+            if (digit.length >= 7 && digit.length <= 15) {
+                return (adaPlus ? '+' : '') + digit;
+            }
+            const m = s.match(/(\+?[0-9][0-9\s\-]{6,17})/);
+            return m ? m[1].replace(/\s+/g, '').trim() : s;
+        }
+
+        function normalisasiTanggalDaftar(val) {
+            const s = bersihkanNilai(val);
+            if (s === '-') return '-';
+            // Hilangkan mikrodetik ".000000" dan titik-titik liar di akhir
+            const m = s.match(/([0-9]{2,4}[\-\/][0-9]{1,2}[\-\/][0-9]{1,2}(?:\s+[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?)/);
+            if (!m) return s.replace(/[\.]+$/g, '').trim();
+            return m[1].replace(/\//g, '-').trim();
+        }
+
+        function koreksiRoda(val) {
+            const s = bersihkanNilai(val);
+            if (s === '-') return '-';
+            const d = gantiHurufKeAngka(s).replace(/[^0-9]/g, '');
+            const n = parseInt(d, 10);
+            return (!isNaN(n) && n >= 1 && n <= 24) ? String(n) : s;
+        }
+
+        function apakahAutoKoreksiAktif() {
+            const el = document.getElementById('optAutoKoreksi');
+            return !el || el.checked;
+        }
+
+        function terapkanAutoKoreksi(rec) {
+            const hasil = ambilFieldMurni(rec);
+            if (hasil['No. Plat'] !== '-') hasil['No. Plat'] = koreksiPlatIndonesia(hasil['No. Plat']);
+            if (hasil['NIK'] !== '-') hasil['NIK'] = koreksiNik(hasil['NIK']);
+            if (hasil['No. HP'] !== '-') hasil['No. HP'] = normalisasiNoHp(hasil['No. HP']);
+            if (hasil['Tahun'] !== '-') hasil['Tahun'] = koreksiTahun(hasil['Tahun']);
+            if (hasil['Silinder'] !== '-') hasil['Silinder'] = normalisasiSilinder(hasil['Silinder']);
+            if (hasil['Roda'] !== '-') hasil['Roda'] = koreksiRoda(hasil['Roda']);
+            if (hasil['No. Rangka'] !== '-') hasil['No. Rangka'] = koreksiNoRangka(hasil['No. Rangka']);
+            if (hasil['No. Mesin'] !== '-') hasil['No. Mesin'] = hasil['No. Mesin'].toUpperCase().replace(/\s+/g, '');
+            if (hasil['No. BPKB'] !== '-') hasil['No. BPKB'] = hasil['No. BPKB'].toUpperCase().replace(/\s+/g, '');
+            if (hasil['No. STNK'] !== '-') hasil['No. STNK'] = hasil['No. STNK'].toUpperCase().replace(/\s+/g, '');
+            if (hasil['Tgl. Daftar'] !== '-') hasil['Tgl. Daftar'] = normalisasiTanggalDaftar(hasil['Tgl. Daftar']);
+            return hasil;
+        }
+
+        function validasiRecord(rec, confidence = null) {
+            const issues = [];
+
+            // 1. No. Plat
+            const plat = String(rec['No. Plat'] || '-').trim().toUpperCase();
+            if (plat === '-') {
+                issues.push({ field: 'No. Plat', severity: 'error', message: 'No. Plat kosong' });
+            } else {
+                const rapat = plat.replace(/\s+/g, '');
+                if (!/^[A-Z]{1,2}[0-9]{1,4}[A-Z]{0,3}$/.test(rapat)) {
+                    issues.push({ field: 'No. Plat', severity: 'error', message: `Format plat tidak biasa (${plat})` });
+                }
+            }
+
+            // 2. Nama Pemilik
+            if (!rec['Nama Pemilik'] || rec['Nama Pemilik'] === '-') {
+                issues.push({ field: 'Nama Pemilik', severity: 'warn', message: 'Nama Pemilik kosong' });
+            }
+
+            // 3. NIK (mendukung 16 digit penuh maupun versi masking XXXX 15–16 karakter)
+            const nik = String(rec['NIK'] || '-').trim().toUpperCase();
+            if (nik !== '-') {
+                const maskedValid = /^[0-9]{10,14}[X\*]{2,6}$/.test(nik) && nik.length >= 15 && nik.length <= 16;
+                const fullValid = /^[0-9]{16}$/.test(nik);
+                if (!fullValid && !maskedValid) {
+                    issues.push({ field: 'NIK', severity: 'error', message: `NIK tidak valid (${nik.length} karakter, standar 16 digit)` });
+                }
+            }
+
+            // 4. No. Rangka (VIN ISO 3779 = 17 karakter tanpa I/O/Q)
+            const vin = String(rec['No. Rangka'] || '-').trim().toUpperCase();
+            if (vin === '-') {
+                issues.push({ field: 'No. Rangka', severity: 'warn', message: 'No. Rangka kosong' });
+            } else if (vin.length !== 17) {
+                issues.push({ field: 'No. Rangka', severity: 'error', message: `No. Rangka ${vin.length} karakter (standar 17)` });
+            } else if (/[IOQ]/.test(vin) || !/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
+                issues.push({ field: 'No. Rangka', severity: 'error', message: 'No. Rangka mengandung karakter terlarang/simbol' });
+            }
+
+            // 5. No. Mesin
+            if (!rec['No. Mesin'] || rec['No. Mesin'] === '-') {
+                issues.push({ field: 'No. Mesin', severity: 'warn', message: 'No. Mesin kosong' });
+            }
+
+            // 6. Tahun
+            const thn = String(rec['Tahun'] || '-').trim();
+            if (thn !== '-') {
+                const thnNum = parseInt(thn, 10);
+                if (!/^[0-9]{4}$/.test(thn) || isNaN(thnNum) || thnNum < 1950 || thnNum > 2035) {
+                    issues.push({ field: 'Tahun', severity: 'error', message: `Tahun tidak wajar (${thn})` });
+                }
+            }
+
+            // 7. Tgl. Daftar
+            const tgl = String(rec['Tgl. Daftar'] || '-').trim();
+            if (tgl !== '-') {
+                const mIso = tgl.match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:\s+([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?)?$/);
+                if (mIso) {
+                    const y = parseInt(mIso[1], 10);
+                    const mo = parseInt(mIso[2], 10);
+                    const d = parseInt(mIso[3], 10);
+                    const hh = mIso[4] !== undefined ? parseInt(mIso[4], 10) : 0;
+                    const mm = mIso[5] !== undefined ? parseInt(mIso[5], 10) : 0;
+                    const ss = mIso[6] !== undefined ? parseInt(mIso[6], 10) : 0;
+                    if (y < 1980 || y > 2035 || mo < 1 || mo > 12 || d < 1 || d > 31 || hh > 23 || mm > 59 || ss > 59) {
+                        issues.push({ field: 'Tgl. Daftar', severity: 'warn', message: `Tanggal/jam di luar rentang (${tgl})` });
+                    }
+                }
+            }
+
+            // 8. Confidence OCR (jika tersedia)
+            if (typeof confidence === 'number' && !isNaN(confidence)) {
+                if (confidence < 60) {
+                    issues.push({ field: 'OCR', severity: 'error', message: `Keyakinan OCR rendah (${Math.round(confidence)}%)` });
+                } else if (confidence < CONFIDENCE_WARN_THRESHOLD) {
+                    issues.push({ field: 'OCR', severity: 'warn', message: `Keyakinan OCR sedang (${Math.round(confidence)}%)` });
+                }
+            }
+
+            return issues;
+        }
+
+        function apakahPerluDualPass(rec, issues, confidence) {
+            if (typeof confidence === 'number' && confidence < CONFIDENCE_WARN_THRESHOLD) return true;
+            if (!rec['No. Mesin'] || rec['No. Mesin'] === '-') return true;
+            return issues.some(iss => iss.severity === 'error');
+        }
+
+        function hitungSkorKualitas(rec, issues, confidence) {
+            let skor = hitungJumlahFieldTerisi(rec) * 10;
+            if (rec['No. Rangka'] !== '-' && !issues.some(i => i.field === 'No. Rangka' && i.severity === 'error')) skor += 25;
+            if (rec['No. Plat'] !== '-' && !issues.some(i => i.field === 'No. Plat' && i.severity === 'error')) skor += 20;
+            if (rec['NIK'] !== '-' && !issues.some(i => i.field === 'NIK' && i.severity === 'error')) skor += 15;
+            if (rec['No. Mesin'] !== '-') skor += 10;
+            skor -= issues.filter(i => i.severity === 'error').length * 18;
+            if (typeof confidence === 'number') skor += confidence * 0.25;
+            return skor;
+        }
+
+        function gabungHasilDualPass(p1, p2) {
+            const skor1 = hitungSkorKualitas(p1.rec, p1.issues, p1.confidence);
+            const skor2 = hitungSkorKualitas(p2.rec, p2.issues, p2.confidence);
+            const utama = skor2 > skor1 ? p2 : p1;
+            const cadangan = skor2 > skor1 ? p1 : p2;
+
+            const hasilRec = { ...utama.rec };
+            for (const key of FIELD_KEYS) {
+                const errUtama = utama.issues.some(i => i.field === key && i.severity === 'error');
+                const errCadangan = cadangan.issues.some(i => i.field === key && i.severity === 'error');
+                const kosongUtama = !hasilRec[key] || hasilRec[key] === '-';
+                const adaCadangan = cadangan.rec[key] && cadangan.rec[key] !== '-';
+                if ((kosongUtama || errUtama) && adaCadangan && !errCadangan) {
+                    hasilRec[key] = cadangan.rec[key];
+                }
+            }
+
+            const confTerbaik = Math.max(Number(p1.confidence || 0), Number(p2.confidence || 0));
+            const finalIssues = validasiRecord(hasilRec, confTerbaik);
+            return {
+                rec: hasilRec,
+                issues: finalIssues,
+                confidence: utama.confidence,
+                rawText: utama.rawText,
+                passUsed: skor2 > skor1 ? 2 : (JSON.stringify(hasilRec) !== JSON.stringify(p1.rec) ? 2 : 1)
+            };
+        }
+
+        function normalisasiRecord(obj) {
+            const rec = buatRecordKosong();
+            if (!obj || typeof obj !== 'object') return rec;
+
+            for (const [rawKey, rawVal] of Object.entries(obj)) {
+                const lowerKey = String(rawKey || '').toLowerCase().trim();
+                const compactKey = lowerKey.replace(/[^a-z0-9]/g, '');
+                const canonical = ALIAS_LOOKUP[lowerKey] || ALIAS_LOOKUP[compactKey];
+                if (!canonical) continue;
+
+                const nilai = bersihkanNilai(rawVal);
+                if (nilai === '-') continue;
+                if (rec[canonical] === '-') rec[canonical] = nilai;
+            }
+            return apakahAutoKoreksiAktif() ? terapkanAutoKoreksi(rec) : rec;
+        }
+
+        // ============================================================
+        // 5. PENYIMPANAN LOKAL & HITUNGAN DATA
+        // ============================================================
+        function muatData() {
+            try {
+                const simpanan = localStorage.getItem(STORAGE_KEY);
+                if (simpanan) {
+                    const parsed = JSON.parse(simpanan);
+                    if (Array.isArray(parsed)) {
+                        dataKendaraan = parsed.map(item => {
+                            const rec = normalisasiRecord(item);
+                            metaStore.set(rec, {
+                                source: 'json',
+                                rawText: '',
+                                confidence: null,
+                                passUsed: 0,
+                                fileName: '',
+                                thumbUrl: null,
+                                issues: validasiRecord(rec)
+                            });
+                            return rec;
+                        });
+                    } else {
+                        dataKendaraan = [];
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memuat localStorage:', err);
+                dataKendaraan = [];
             }
             renderTabel();
         }
 
         function simpanData() {
-            localStorage.setItem('dataKendaraan', JSON.stringify(dataKendaraan));
+            try {
+                const payload = dataKendaraan.map(ambilFieldMurni);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (err) {
+                console.warn('Gagal menyimpan localStorage:', err);
+                tampilkanNotifikasi('⚠️ Kapasitas penyimpanan browser penuh. Segera ekspor ke JSON/Excel.', 'warning');
+            }
         }
 
-        function updateJumlahData() {
+        function ambilIssuesItem(item) {
+            const meta = metaStore.get(item);
+            if (meta && Array.isArray(meta.issues)) return meta.issues;
+            return validasiRecord(item);
+        }
+
+        function hitungJumlahPerluCek() {
+            let n = 0;
+            for (const item of dataKendaraan) {
+                if (ambilIssuesItem(item).length > 0) n++;
+            }
+            return n;
+        }
+
+        function updateJumlahData(jumlahTampil) {
             document.getElementById('jumlahData').textContent = dataKendaraan.length;
+            const badgeCek = document.getElementById('badgeJumlahCek');
+            const jmlCek = hitungJumlahPerluCek();
+            badgeCek.textContent = jmlCek;
+
+            const filterEl = document.getElementById('infoFilter');
+            if (typeof jumlahTampil === 'number' && jumlahTampil !== dataKendaraan.length) {
+                filterEl.textContent = `(menampilkan ${jumlahTampil})`;
+                filterEl.classList.remove('hidden');
+            } else {
+                filterEl.textContent = '';
+                filterEl.classList.add('hidden');
+            }
         }
 
-        // === PARSING TEKS DARI GAMBAR ===
+        function toggleFilterCek() {
+            hanyaTampilPerluCek = !hanyaTampilPerluCek;
+            const btn = document.getElementById('btnFilterCek');
+            if (hanyaTampilPerluCek) {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500 bg-amber-500 text-white text-xs sm:text-sm font-semibold transition whitespace-nowrap shadow-sm';
+            } else {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs sm:text-sm font-medium transition whitespace-nowrap';
+            }
+            renderTabel();
+        }
+
+        // ============================================================
+        // 6. PARSER TEKS MULTI-FORMAT (UNTUK OCR & TEKS/CHAT .TXT)
+        // ============================================================
+        function hapusPrefixSimbol(baris) {
+            let s = String(baris || '').trim();
+            // Hapus emoji, centang (√), bullet (•), titik tengah, garis, dan simbol awal
+            s = s.replace(/^[^a-zA-Z0-9]+/, '').trim();
+            // Hapus artefak salah baca centang/bullet/emoji 1 karakter tepat sebelum label kapital
+            s = s.replace(/^[vVyYJeoO°\*·\-—]\s+(?=(?:NAMA|NIK|M[S5]{1,2}I?[S50]DN|PEKERJAAN|PEMILIK|ALAMAT|NOPOL|NO\.?\s*(?:PLAT|HP|RANGKA|MESIN|BPKB|STNK)|MEREK|MERK|TYPE|TIPE|TAHUN|WARNA|CYLINDER|SILINDER|RODA|NOKA|NOSIN|TGL\.?\s*DAFTAR|APM|EMAIL|DATA\s*KENDARAAN|DOKUMEN)\b)/i, '');
+            // Hapus artefak 1-2 karakter aneh dari emoji tepat sebelum label yang diikuti titik dua
+            s = s.replace(/^[^\s]{1,2}\s+(?=(?:ALAMAT|PEMILIK\s*KENDARAAN|DATA\s*KENDARAAN|DOKUMEN(?:\s*RESMI)?\s*KENDARAAN)\s*[:：=;])/i, '');
+            return s.trim();
+        }
+
+        function apakahBarisDivider(raw) {
+            const s = String(raw || '').replace(/\s+/g, '');
+            if (!s) return true;
+            if (/^[^a-zA-Z0-9]+$/.test(s)) return true;
+            const jumlahGaris = (s.match(/[_\-=~\.]/g) || []).length;
+            return s.length >= 6 && (jumlahGaris / s.length) > 0.65;
+        }
+
+        function apakahHeaderSeksi(bersih) {
+            return /^(?:KENDARAAN|DATA\s*KENDARAAN|DOKUMEN|DOKUMEN\s*(?:RESMI\s*)?KENDARAAN|PEMILIK\s*KENDARAAN)[\s_:：\-=;]*$/i.test(bersih);
+        }
+
+        function apakahBarisJunk(raw, bersih) {
+            const gabungan = `${raw} ${bersih}`;
+            if (/DIKIRIM\s+VIA\s+APLIKASI|INSTAL\s+APLIKASI|HTTPS?:\/\/|WA\.ME|HASIL\s+PENCARIAN\s+DATA|BOLEH\s+DI\s*SALAH\s*GUNAKAN|INTERNAL\s+DAN\s+INVESTIGASI|SELAMAT\s+DATANG|USER\s*ID|STATUS\s+AKTIF|E[\s\-]*SLKB|SENTRA\s+LAYANAN/i.test(gabungan)) {
+                return true;
+            }
+            if (/^(?:HAPUS|OK|SHARE|BAGIKAN|VERSI\s*[0-9.]+)$/i.test(bersih)) {
+                return true;
+            }
+            return false;
+        }
+
+        function bersihkanNilaiField(val) {
+            if (val === null || val === undefined) return '-';
+            let s = String(val).replace(/^[:：=;]\s*/, '').replace(/\s+/g, ' ').trim();
+            if (!s || /^[\-:：=;]+$/.test(s)) return '-';
+            return s;
+        }
+
         function ekstrakDataDariTeks(teks) {
-            const baris = teks.split('\n').map(b => b.trim()).filter(b => b.length > 0);
-            const data = {
-                'No. Plat': '-',
-                'Nama Pemilik': '-',
-                'Alamat': '-',
-                'NIK': '-',
-                'No. HP': '-',
-                'Pekerjaan': '-',
-                'Merek': '-',
-                'Tipe': '-',
-                'Tahun': '-',
-                'Warna': '-',
-                'Silinder': '-',
-                'Roda': '-',
-                'No. Rangka': '-',
-                'No. Mesin': '-',
-                'No. BPKB': '-',
-                'No. STNK': '-',
-                'APM': '-',
-                'Tgl. Daftar': '-'
+            const data = buatRecordKosong();
+            if (!teks || typeof teks !== 'string') return data;
+
+            const barisList = teks.split(/\r?\n/).map(b => b.trim()).filter(b => b.length > 0);
+
+            const polaLabel = [
+                { field: '__SKIP__', regex: /^(?:NAMA\s*BBM|BBM|BAHAN\s*BAKAR|EMAIL|JENIS|MODEL|TNKB|NO\.?\s*REG|BERLAKU(?:\s*STNK)?)\s*(?:[:：=;]\s*(.*)|\s+(.*))?$/i },
+                { field: 'No. Plat', regex: /^(?:NO\.?\s*PLAT|NOPOL|NO\.?\s*POLISI|NO\.?\s*POL|PLAT)\s*(?:[:：=;]\s*(.*)|\s+([A-Z0-9].*))$/i },
+                { field: 'No. Rangka', regex: /^(?:NO\.?\s*RANGKA|NOKA|RANGKA|CHASSIS|VIN)\s*(?:[:：=;]\s*(.*)|\s+([A-Z0-9\-].*))$/i },
+                { field: 'No. Mesin', regex: /^(?:NO\.?\s*MESIN|NOSIN|MESIN|ENGINE)\s*(?:[:：=;]\s*(.*)|\s+([A-Z0-9\-].*))$/i },
+                { field: 'No. BPKB', regex: /^(?:NO\.?\s*BPKB|BPKB)\s*(?:[:：=;]\s*(.*)|\s+([A-Z0-9\-].*))$/i },
+                { field: 'No. STNK', regex: /^(?:NO\.?\s*STNK|STNK)\s*(?:[:：=;]\s*(.*)|\s+([A-Z0-9\-].*))$/i },
+                { field: 'Tgl. Daftar', regex: /^(?:TGL\.?\s*DAFTAR|TANGGAL\s*DAFTAR|TGL\.?\s*REG(?:ISTRASI)?)\s*(?:[:：=;]\s*(.*)|\s+([0-9].*))$/i },
+                { field: 'No. HP', regex: /^(?:NO\.?\s*HP|HP|M[S5]{1,2}I?[S50]DN|NO\.?\s*TELP|TELP|TELEPON|WA|WHATSAPP)\s*(?:[:：=;]\s*(.*)|\s+([+0-9\-].*))$/i },
+                { field: 'Nama Pemilik', regex: /^(?:NAMA\s*PEMILIK|PEMILIK|NAMA)\s*(?:[:：=;]\s*(.*)|\s+([A-Za-z].*))$/i },
+                { field: 'Alamat', regex: /^(?:ALAMAT)\s*[:：=;]\s*(.*)$/i },
+                { field: 'Alamat', regex: /^(?:ALAMAT)\s+([A-Za-z0-9].*)$/i },
+                { field: 'NIK', regex: /^(?:NIK|NO\.?\s*KTP|KTP)\s*(?:[:：=;]\s*(.*)|\s+([0-9Xx].*))$/i },
+                { field: 'Pekerjaan', regex: /^(?:PEKERJAAN|PROFESI)\s*(?:[:：=;]\s*(.*)|\s+([A-Za-z].*))$/i },
+                { field: 'Merek', regex: /^(?:MEREK|MERK|BRAND)\s*(?:[:：=;]\s*(.*)|\s+([A-Za-z0-9].*))$/i },
+                { field: 'Tipe', regex: /^(?:TIPE|TYPE)\s*(?:[:：=;]\s*(.*)|\s+([A-Za-z0-9].*))$/i },
+                { field: 'Tahun', regex: /^(?:TAHUN(?:\s*PEMBUATAN|\s*BUAT)?|THN)\s*(?:[:：=;]\s*(.*)|\s+([12][0-9]{3}.*))$/i },
+                { field: 'Warna', regex: /^(?:WARNA|COLOR)\s*(?:[:：=;]\s*(.*)|\s+([A-Za-z].*))$/i },
+                { field: 'Silinder', regex: /^(?:ISI\s*SILINDER|SILINDER|CYLINDER|CC)\s*(?:[:：=;]\s*(.*)|\s+([0-9].*))$/i },
+                { field: 'Roda', regex: /^(?:JUMLAH\s*RODA|RODA)\s*(?:[:：=;]\s*(.*)|\s+([0-9].*))$/i },
+                { field: 'APM', regex: /^(?:APM)\s*[:：=;]\s*(.*)$/i }
+            ];
+
+            let activeMultiField = null;
+
+            for (let i = 0; i < barisList.length; i++) {
+                const raw = barisList[i];
+                const bersih = hapusPrefixSimbol(raw);
+
+                if (!bersih || apakahBarisDivider(raw) || apakahHeaderSeksi(bersih) || apakahBarisJunk(raw, bersih)) {
+                    activeMultiField = null;
+                    continue;
+                }
+
+                // Cek plat nomor standalone di header kartu (contoh: "BL1196JH" atau "AD1")
+                if (i < 6 && data['No. Plat'] === '-') {
+                    const kandidatPlat = bersih.toUpperCase().replace(/[^A-Z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+                    const tanpaSpasi = kandidatPlat.replace(/\s+/g, '');
+                    if (/^[A-Z]{1,2}\s?[0-9]{1,4}\s?[A-Z]{0,3}$/.test(kandidatPlat) && /[A-Z]/.test(tanpaSpasi) && /[0-9]/.test(tanpaSpasi) && tanpaSpasi.length >= 2 && tanpaSpasi.length <= 9) {
+                        data['No. Plat'] = kandidatPlat;
+                        activeMultiField = null;
+                        continue;
+                    }
+                }
+
+                let cocokLabel = false;
+                for (const { field, regex } of polaLabel) {
+                    const m = bersih.match(regex);
+                    if (!m) continue;
+
+                    cocokLabel = true;
+                    const rawVal = m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : '');
+                    const val = bersihkanNilaiField(rawVal);
+
+                    if (field === '__SKIP__') {
+                        activeMultiField = null;
+                        break;
+                    }
+
+                    if (field === 'No. Plat') {
+                        const mp = val.toUpperCase().match(/([A-Z0-9]{1,2}\s*[0-9OILQSBZ]{1,4}\s*[A-Z0-9]{0,3})/);
+                        if (mp && data['No. Plat'] === '-') {
+                            data['No. Plat'] = mp[1].replace(/\s+/g, ' ').trim();
+                        }
+                        activeMultiField = null;
+                    } else if (field === 'NIK') {
+                        const mn = val.match(/([0-9A-Za-z\*]{8,22})/);
+                        if (mn && data['NIK'] === '-') data['NIK'] = mn[1].toUpperCase();
+                        activeMultiField = null;
+                    } else if (field === 'No. HP') {
+                        if (data['No. HP'] === '-') data['No. HP'] = normalisasiNoHp(val);
+                        activeMultiField = null;
+                    } else if (field === 'Tahun') {
+                        if (val !== '-' && data['Tahun'] === '-') data['Tahun'] = val;
+                        activeMultiField = null;
+                    } else if (field === 'Silinder') {
+                        if (data['Silinder'] === '-') data['Silinder'] = normalisasiSilinder(val);
+                        activeMultiField = null;
+                    } else if (field === 'Roda') {
+                        if (val !== '-' && data['Roda'] === '-') data['Roda'] = val;
+                        activeMultiField = null;
+                    } else if (field === 'No. Rangka' || field === 'No. Mesin' || field === 'No. BPKB' || field === 'No. STNK') {
+                        if (val !== '-' && data[field] === '-') data[field] = val.toUpperCase().replace(/\s+/g, '');
+                        activeMultiField = null;
+                    } else if (field === 'Tgl. Daftar') {
+                        if (val !== '-' && data['Tgl. Daftar'] === '-') data['Tgl. Daftar'] = normalisasiTanggalDaftar(val);
+                        activeMultiField = null;
+                    } else if (field === 'Alamat' || field === 'Nama Pemilik') {
+                        if (val !== '-') data[field] = val;
+                        activeMultiField = field;
+                    } else {
+                        if (val !== '-' && data[field] === '-') data[field] = val;
+                        activeMultiField = null;
+                    }
+                    break;
+                }
+
+                if (!cocokLabel && activeMultiField) {
+                    const tambahan = bersihkanNilaiField(bersih);
+                    if (tambahan !== '-') {
+                        data[activeMultiField] = data[activeMultiField] === '-'
+                            ? tambahan
+                            : `${data[activeMultiField]} ${tambahan}`;
+                    }
+                }
+            }
+
+            return apakahAutoKoreksiAktif() ? terapkanAutoKoreksi(data) : data;
+        }
+
+        // Pemecah blok multi-record untuk Jalur Teks / Export Chat WhatsApp (.txt)
+        function pecahTeksMenjadiBlok(teks) {
+            if (!teks || !teks.trim()) return [];
+            const barisList = teks.split(/\r?\n/);
+            const blokList = [];
+            let blokAktif = [];
+            let punyaIdentitasKendaraan = false;
+            let punyaNama = false;
+
+            const tutupBlok = () => {
+                if (blokAktif.length > 0) {
+                    const isi = blokAktif.join('\n').trim();
+                    if (isi) blokList.push(isi);
+                }
+                blokAktif = [];
+                punyaIdentitasKendaraan = false;
+                punyaNama = false;
             };
 
-            for (let b of baris) {
-                let m;
-                m = b.match(/(Nopol|No\.?\s*Plat|Plat)\s*[:：]?\s*([A-Z]{1,2}\s?[0-9]{1,4}\s?[A-Z0-9]{0,4})/i);
-                if (m) data['No. Plat'] = m[2].toUpperCase().replace(/\s+/g, ' ').trim();
-                m = b.match(/^([A-Z]{1,2}\s?[0-9]{1,4}\s?[A-Z0-9]{0,4})$/);
-                if (m && data['No. Plat'] === '-') data['No. Plat'] = m[1];
-                m = b.match(/(Pemilik|Nama)\s*[:：]\s*(.+)/i);
-                if (m) data['Nama Pemilik'] = m[2].trim();
-                m = b.match(/(Alamat)\s*[:：]\s*(.+)/i);
-                if (m) data['Alamat'] = m[2].trim();
-                m = b.match(/(NIK)\s*[:：]\s*([0-9]+)/i);
-                if (m) data['NIK'] = m[2];
-                m = b.match(/(Pekerjaan)\s*[:：]\s*(.+)/i);
-                if (m) data['Pekerjaan'] = m[2].trim();
-                m = b.match(/(Merek|Merk)\s*[:：]\s*(.+)/i);
-                if (m) data['Merek'] = m[2].trim();
-                m = b.match(/(Tipe|Type)\s*[:：]\s*(.+)/i);
-                if (m) data['Tipe'] = m[2].trim();
-                m = b.match(/(Tahun)\s*[:：]\s*([0-9]{4})/i);
-                if (m) data['Tahun'] = m[2];
-                m = b.match(/(Warna)\s*[:：]\s*(.+)/i);
-                if (m) data['Warna'] = m[2].trim();
-                m = b.match(/(Silinder|Cc|Cylinder)\s*[:：]\s*([0-9]+\s*[ccCC]+)/i);
-                if (m) data['Silinder'] = m[2].toUpperCase();
-                m = b.match(/(Roda)\s*[:：]\s*([0-9]+)/i);
-                if (m) data['Roda'] = m[2];
-                m = b.match(/(No\.?\s*Rangka|Noka)\s*[:：]\s*([A-Z0-9]{6,})/i);
-                if (m) data['No. Rangka'] = m[2];
-                m = b.match(/(No\.?\s*Mesin|Nosin)\s*[:：]\s*([A-Z0-9-]{5,})/i);
-                if (m) data['No. Mesin'] = m[2];
-                m = b.match(/(No\.?\s*BPKB|No\.?\s*Bpkb)\s*[:：]\s*([A-Z0-9]+)/i);
-                if (m) data['No. BPKB'] = m[2];
-                m = b.match(/(No\.?\s*STNK|No\.?\s*Stnk)\s*[:：]\s*([A-Z0-9\s]+)/i);
-                if (m) data['No. STNK'] = m[2].trim();
-                m = b.match(/(Tgl\.?\s*Daftar|Tgl\.?\s*Reg)\s*[:：]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}\s*[0-9:]*)/i);
-                if (m) data['Tgl. Daftar'] = m[2].trim();
+            const reWaHeader = /^\[?\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4}[,\s]+\d{1,2}[:\.]\d{2}(?:[:\.]\d{2})?(?:\s*[AP]M)?\]?\s*(?:-|\:)?\s*[^:\n]{1,40}:\s*(.*)$/i;
+
+            for (const raw of barisList) {
+                const mWa = raw.match(reWaHeader);
+                if (mWa) {
+                    tutupBlok();
+                    if (mWa[1] && mWa[1].trim()) blokAktif.push(mWa[1].trim());
+                    continue;
+                }
+
+                const bersih = hapusPrefixSimbol(raw);
+                if (/DIKIRIM\s+VIA\s+APLIKASI/i.test(raw) && (punyaIdentitasKendaraan || punyaNama)) {
+                    tutupBlok();
+                } else if (/^={4,}$/.test(raw.trim()) && (punyaIdentitasKendaraan || punyaNama)) {
+                    tutupBlok();
+                    continue;
+                } else if (/^(?:NAMA\s*PEMILIK|PEMILIK|NAMA)\s*[:：=;]/i.test(bersih) && punyaIdentitasKendaraan) {
+                    tutupBlok();
+                }
+
+                blokAktif.push(raw);
+                if (/^(?:NAMA\s*PEMILIK|PEMILIK|NAMA)\s*[:：=;]/i.test(bersih)) punyaNama = true;
+                if (/^(?:NO\.?\s*PLAT|NOPOL|NOKA|NO\.?\s*RANGKA|NOSIN|NO\.?\s*MESIN|TGL\.?\s*DAFTAR)\s*[:：=;]/i.test(bersih)) {
+                    punyaIdentitasKendaraan = true;
+                }
             }
-            return data;
+            tutupBlok();
+            return blokList;
         }
 
-        // === PROSES BANYAK GAMBAR SEKALIGUS ===
-        document.getElementById('gambarInput').addEventListener('change', async function(e) {
-            const files = Array.from(e.target.files);
-            
-            if (sedangMemproses) {
-                tampilkanNotifikasi('⚠️ Masih ada proses yang berjalan, tunggu selesai dulu', 'warning');
-                this.value = '';
-                return;
+        function ekstrakBanyakDariTeks(teks) {
+            const blokList = pecahTeksMenjadiBlok(teks);
+            const hasil = [];
+            for (const blok of blokList) {
+                const rec = ekstrakDataDariTeks(blok);
+                // Minimal 2 field terisi agar pesan chat biasa tidak ikut masuk
+                if (hitungJumlahFieldTerisi(rec) >= 2) {
+                    hasil.push({
+                        rec,
+                        rawText: blok,
+                        issues: validasiRecord(rec, null)
+                    });
+                }
             }
-            
+            return hasil;
+        }
+
+        // ============================================================
+        // 7. PREPROCESSING GAMBAR (FAST & ACCURATE DUAL-PASS) + THUMBNAIL
+        // ============================================================
+        function muatGambar(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(img);
+                };
+                img.onerror = (err) => {
+                    URL.revokeObjectURL(url);
+                    reject(err || new Error('Gambar gagal dimuat'));
+                };
+                img.src = url;
+            });
+        }
+
+        function deteksiCropPopup(img) {
+            try {
+                const origW = img.naturalWidth || img.width;
+                const origH = img.naturalHeight || img.height;
+                if (origW < 200 || origH < 200) return null;
+
+                const skala = Math.min(1, 240 / origW);
+                const aw = Math.max(40, Math.round(origW * skala));
+                const ah = Math.max(40, Math.round(origH * skala));
+
+                const c = document.createElement('canvas');
+                c.width = aw;
+                c.height = ah;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0, aw, ah);
+                const px = ctx.getImageData(0, 0, aw, ah).data;
+
+                const lumAt = (x, y) => {
+                    const idx = (y * aw + x) * 4;
+                    return 0.299 * px[idx] + 0.587 * px[idx + 1] + 0.114 * px[idx + 2];
+                };
+
+                let borderSum = 0;
+                let borderCount = 0;
+                const marginW = Math.max(2, Math.floor(aw * 0.06));
+                for (let y = 0; y < ah; y += 2) {
+                    for (let x = 0; x < marginW; x++) {
+                        borderSum += lumAt(x, y);
+                        borderSum += lumAt(aw - 1 - x, y);
+                        borderCount += 2;
+                    }
+                }
+                const borderMean = borderCount > 0 ? borderSum / borderCount : 255;
+                if (borderMean > 150) return null;
+
+                const popupThreshold = Math.max(175, borderMean + 55);
+                const cxStart = Math.floor(aw * 0.25);
+                const cxEnd = Math.ceil(aw * 0.75);
+                const rowBright = new Array(ah).fill(0);
+                for (let y = 0; y < ah; y++) {
+                    let bright = 0;
+                    const total = cxEnd - cxStart;
+                    for (let x = cxStart; x < cxEnd; x++) {
+                        if (lumAt(x, y) >= popupThreshold) bright++;
+                    }
+                    rowBright[y] = total > 0 ? bright / total : 0;
+                }
+
+                let bestStart = -1, bestEnd = -1, curStart = -1;
+                for (let y = 0; y < ah; y++) {
+                    if (rowBright[y] >= 0.65) {
+                        if (curStart === -1) curStart = y;
+                    } else {
+                        if (curStart !== -1 && (y - curStart) > (bestEnd - bestStart)) {
+                            bestStart = curStart;
+                            bestEnd = y - 1;
+                        }
+                        curStart = -1;
+                    }
+                }
+                if (curStart !== -1 && (ah - curStart) > (bestEnd - bestStart)) {
+                    bestStart = curStart;
+                    bestEnd = ah - 1;
+                }
+
+                const tinggiRasio = (bestEnd - bestStart + 1) / ah;
+                if (bestStart === -1 || tinggiRasio < 0.25 || tinggiRasio > 0.90) return null;
+
+                const colBright = new Array(aw).fill(0);
+                const tinggiSpan = bestEnd - bestStart + 1;
+                for (let x = 0; x < aw; x++) {
+                    let bright = 0;
+                    for (let y = bestStart; y <= bestEnd; y++) {
+                        if (lumAt(x, y) >= popupThreshold) bright++;
+                    }
+                    colBright[x] = bright / tinggiSpan;
+                }
+
+                const midX = Math.floor(aw / 2);
+                let leftX = midX;
+                while (leftX > 0 && colBright[leftX] >= 0.55) leftX--;
+                let rightX = midX;
+                while (rightX < aw - 1 && colBright[rightX] >= 0.55) rightX++;
+
+                const lebarRasio = (rightX - leftX + 1) / aw;
+                if (lebarRasio < 0.45 || lebarRasio > 0.95) return null;
+
+                const inset = 3;
+                const sx = Math.max(0, Math.round(leftX / skala) + inset);
+                const sy = Math.max(0, Math.round(bestStart / skala) + inset);
+                const sw = Math.min(origW - sx, Math.round((rightX - leftX) / skala) - inset * 2);
+                const sh = Math.min(origH - sy, Math.round((bestEnd - bestStart) / skala) - inset * 2);
+                if (sw < 100 || sh < 100) return null;
+                return { sx, sy, sw, sh };
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function hitungOtsuThreshold(hist, totalPx) {
+            let sum = 0;
+            for (let t = 0; t < 256; t++) sum += t * hist[t];
+            let sumB = 0;
+            let wB = 0;
+            let varMax = 0;
+            let threshold = 128;
+            for (let t = 0; t < 256; t++) {
+                wB += hist[t];
+                if (wB === 0) continue;
+                const wF = totalPx - wB;
+                if (wF === 0) break;
+                sumB += t * hist[t];
+                const mB = sumB / wB;
+                const mF = (sum - sumB) / wF;
+                const varBetween = wB * wF * (mB - mF) * (mB - mF);
+                if (varBetween > varMax) {
+                    varMax = varBetween;
+                    threshold = t;
+                }
+            }
+            return threshold;
+        }
+
+        function buatThumbnailBlob(img, rect) {
+            return new Promise((resolve) => {
+                try {
+                    const origW = img.naturalWidth || img.width;
+                    const origH = img.naturalHeight || img.height;
+                    const sx = rect ? rect.sx : 0;
+                    const sy = rect ? rect.sy : 0;
+                    const sw = rect ? rect.sw : origW;
+                    const sh = rect ? rect.sh : origH;
+                    const maxW = 420;
+                    const scale = Math.min(1, maxW / sw);
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(sw * scale));
+                    c.height = Math.max(1, Math.round(sh * scale));
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+                    c.toBlob(blob => resolve(blob ? URL.createObjectURL(blob) : null), 'image/jpeg', 0.65);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        // Mengembalikan <canvas> LANGSUNG (tanpa overhead toBlob PNG) untuk kecepatan maksimum!
+        function renderCanvasUntukOcr(img, opsi = {}) {
+            const smartOcr = opsi.smartOcr !== false;
+            const mode = opsi.mode || 'fast'; // 'fast' (Pass 1) | 'accurate' (Pass 2)
+            const origW = img.naturalWidth || img.width;
+            const origH = img.naturalHeight || img.height;
+
+            let sx = 0, sy = 0, sw = origW, sh = origH;
+            let diCrop = false;
+
+            const rect = smartOcr ? (opsi.cachedRect !== undefined ? opsi.cachedRect : deteksiCropPopup(img)) : null;
+            if (rect) {
+                ({ sx, sy, sw, sh } = rect);
+                diCrop = true;
+            }
+
+            const targetWidth = mode === 'accurate' ? PASS2_TARGET_WIDTH : PASS1_TARGET_WIDTH;
+            const maxDimLimit = mode === 'accurate' ? PASS2_MAX_DIM : PASS1_MAX_DIM;
+            const maxUpscale = mode === 'accurate' ? 2.4 : 1.9;
+
+            let skala = 1;
+            if (smartOcr && sw < targetWidth) {
+                skala = Math.min(maxUpscale, targetWidth / sw);
+            }
+            const maxDim = Math.max(sw * skala, sh * skala);
+            if (maxDim > maxDimLimit) {
+                skala *= maxDimLimit / maxDim;
+            }
+
+            const dw = Math.max(1, Math.round(sw * skala));
+            const dh = Math.max(1, Math.round(sh * skala));
+            const pad = smartOcr ? (mode === 'accurate' ? 32 : 24) : 0;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = dw + pad * 2;
+            canvas.height = dh + pad * 2;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, sx, sy, sw, sh, pad, pad, dw, dh);
+
+            let modeGelapDibalik = false;
+            if (smartOcr) {
+                const imageData = ctx.getImageData(pad, pad, dw, dh);
+                const d = imageData.data;
+                const totalPx = dw * dh;
+
+                const histRaw = new Uint32Array(256);
+                let sumLum = 0;
+                for (let i = 0; i < d.length; i += 4) {
+                    const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+                    histRaw[lum]++;
+                    sumLum += lum;
+                }
+                const meanLum = sumLum / totalPx;
+                const cariPersentil = (hist, persen) => {
+                    const target = totalPx * persen;
+                    let acc = 0;
+                    for (let v = 0; v < 256; v++) {
+                        acc += hist[v];
+                        if (acc >= target) return v;
+                    }
+                    return 255;
+                };
+
+                const medianRaw = cariPersentil(histRaw, 0.5);
+                modeGelapDibalik = meanLum < 135 && medianRaw < 150;
+
+                const hist = new Uint32Array(256);
+                if (modeGelapDibalik) {
+                    for (let v = 0; v < 256; v++) hist[255 - v] = histRaw[v];
+                } else {
+                    hist.set(histRaw);
+                }
+
+                let blackPoint, whitePoint;
+                if (mode === 'accurate') {
+                    // Pass 2: soft-threshold berbasis Otsu agar teks tajam & garis titik WA hilang bersih
+                    const otsu = hitungOtsuThreshold(hist, totalPx);
+                    blackPoint = Math.max(0, otsu - 45);
+                    whitePoint = Math.min(255, otsu + 12);
+                    if (whitePoint - blackPoint < 35) {
+                        blackPoint = 0;
+                        whitePoint = 255;
+                    }
+                } else {
+                    // Pass 1: peregangan kontras halus berbasis persentil
+                    const pLow = cariPersentil(hist, 0.01);
+                    const pBg = cariPersentil(hist, 0.50);
+                    blackPoint = Math.min(95, pLow + 15);
+                    whitePoint = Math.max(120, pBg - 18);
+                    if (whitePoint - blackPoint < 50) {
+                        blackPoint = 0;
+                        whitePoint = 255;
+                    }
+                }
+                const rentang = whitePoint - blackPoint;
+
+                for (let i = 0; i < d.length; i += 4) {
+                    let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                    if (modeGelapDibalik) lum = 255 - lum;
+                    const g = Math.round(Math.max(0, Math.min(255, ((lum - blackPoint) / rentang) * 255)));
+                    d[i] = g;
+                    d[i + 1] = g;
+                    d[i + 2] = g;
+                    d[i + 3] = 255;
+                }
+                ctx.putImageData(imageData, pad, pad);
+            }
+
+            return { canvas, info: { diCrop, modeGelapDibalik }, rect };
+        }
+
+        // ============================================================
+        // 8. LISTENER: OCR GAMBAR PARALEL (WORKER POOL + DUAL-PASS)
+        // ============================================================
+        document.getElementById('gambarInput').addEventListener('change', async function (e) {
+            const inputEl = this;
+            const files = Array.from(e.target.files || []);
             if (files.length === 0) return;
-            
-            if (files.length > 500) {
-                tampilkanNotifikasi(`⚠️ Maksimal 500 file, bos memilih ${files.length} file`, 'warning');
-                this.value = '';
+
+            if (sedangMemproses) {
+                tampilkanNotifikasi('⚠️ Masih ada proses yang berjalan, tunggu selesai dulu.', 'warning');
+                inputEl.value = '';
                 return;
             }
-            
+            if (files.length > MAX_FILES) {
+                tampilkanNotifikasi(`⚠️ Maksimal ${MAX_FILES} file per sesi, Anda memilih ${files.length} file.`, 'warning');
+                inputEl.value = '';
+                return;
+            }
+            if (typeof Tesseract === 'undefined') {
+                tampilkanNotifikasi('❌ Library OCR (Tesseract.js) gagal dimuat. Periksa koneksi internet Anda.', 'error');
+                inputEl.value = '';
+                return;
+            }
+
+            const smartOcr = document.getElementById('optSmartOcr').checked;
+            const dualPassAktif = document.getElementById('optDualPass').checked;
+            const requestedWorkers = deteksiJumlahWorker();
+            const workerCount = Math.min(requestedWorkers, Math.max(1, files.length));
+            let bahasa = ambilBahasaOcr();
+
             sedangMemproses = true;
-            tampilkanNotifikasi(`🖼️ Memproses ${files.length} gambar...`, 'processing');
-            tampilkanRingkasan(0, 0, 0);
-            tampilkanProgress(true, 0, files.length, 'Menyiapkan...');
+            batalkanProses = false;
+            const tMulaiTotal = Date.now();
+            const batchFlushEvery = Math.max(3, workerCount * 2);
 
-            let berhasil = 0, gagal = 0;
-            const BATCH_SIZE = 5; // Diproses 5 per 5 agar tidak macet
+            let berhasil = 0;
+            let gagal = 0;
+            let selesaiPass1 = 0;
+            let jumlahDualPassDiperbaiki = 0;
+            const workers = [];
+            const antreanPass2 = []; // { file, recRef, p1Result, cachedRect }
+            const daftarRecSesi = [];
 
-            for (let i = 0; i < files.length; i += BATCH_SIZE) {
-                const batch = files.slice(i, i + BATCH_SIZE);
-                
-                const promises = batch.map(async (file, idx) => {
-                    const nomorUrut = i + idx + 1;
+            bersihkanLogProses();
+            document.getElementById('ringkasanHasil').classList.add('hidden');
+            tampilkanNotifikasi(`🖼️ Memulai OCR paralel (${workerCount} worker, model ${bahasa}) untuk ${files.length} gambar...`, 'processing');
+            tampilkanProgress(true, {
+                judul: `⏳ Menyiapkan ${workerCount} worker OCR paralel...`,
+                phase: 'Init',
+                selesai: 0,
+                total: files.length,
+                pesan: 'Memuat engine...',
+                fileAktif: `Menginisialisasi ${workerCount} worker (model: ${bahasa})...`,
+                tampilBatal: true
+            });
+
+            try {
+                // Inisialisasi Scheduler & Worker Pool
+                const scheduler = Tesseract.createScheduler();
+                activeScheduler = scheduler;
+
+                const buatSatuWorker = async (idx, lang) => {
+                    const w = await Tesseract.createWorker(lang, 1, {
+                        logger: m => {
+                            if (batalkanProses) return;
+                            if (idx === 0 && m.status && m.status !== 'recognizing text') {
+                                tampilkanProgress(true, {
+                                    phase: 'Init',
+                                    selesai: 0,
+                                    total: files.length,
+                                    pesan: `${m.status} (${Math.round((m.progress || 0) * 100)}%)`,
+                                    tampilBatal: true
+                                });
+                            }
+                        }
+                    });
+                    return w;
+                };
+
+                try {
+                    const firstWorker = await buatSatuWorker(0, bahasa);
+                    workers.push(firstWorker);
+                } catch (langErr) {
+                    if (batalkanProses) throw new Error('Dibatalkan');
+                    if (bahasa !== 'eng') {
+                        tambahLogProses(`Model ${bahasa} gagal dimuat, beralih otomatis ke 'eng'...`, 'warn');
+                        bahasa = 'eng';
+                        const firstWorker = await buatSatuWorker(0, bahasa);
+                        workers.push(firstWorker);
+                    } else {
+                        throw langErr;
+                    }
+                }
+
+                // Setelah worker pertama sukses (model sudah ter-cache), buat worker sisanya paralel
+                if (workerCount > 1 && !batalkanProses) {
+                    const sisanya = [];
+                    for (let i = 1; i < workerCount; i++) sisanya.push(buatSatuWorker(i, bahasa));
+                    const extraWorkers = await Promise.all(sisanya);
+                    workers.push(...extraWorkers);
+                }
+
+                if (batalkanProses || !activeScheduler) throw new Error('Dibatalkan');
+
+                // Set PSM 6 (SINGLE_BLOCK) untuk Pass 1 cepat & rapi
+                const psmSingleBlock = String(Tesseract.PSM?.SINGLE_BLOCK ?? '6');
+                await Promise.all(workers.map(w => w.setParameters({ tessedit_pageseg_mode: psmSingleBlock })));
+                workers.forEach(w => scheduler.addWorker(w));
+
+                tambahLogProses(`Worker pool siap: ${workers.length} worker • model ${bahasa} • PSM ${psmSingleBlock}.`, 'ok');
+
+                // ------------------------------------------------------------
+                // FASE 1: PASS 1 CEPAT (Concurrency dibatasi = jumlah worker)
+                // ------------------------------------------------------------
+                const tPass1 = Date.now();
+                let nextIdx = 0;
+
+                const jalankanPekerjaPass1 = async () => {
+                    while (!batalkanProses && activeScheduler) {
+                        const i = nextIdx++;
+                        if (i >= files.length) break;
+                        const file = files[i];
+
+                        try {
+                            const img = await muatGambar(file);
+                            if (batalkanProses || !activeScheduler) break;
+
+                            const { canvas, info: prepInfo, rect } = renderCanvasUntukOcr(img, {
+                                smartOcr,
+                                mode: 'fast'
+                            });
+                            const thumbUrl = await buatThumbnailBlob(img, rect);
+
+                            if (batalkanProses || !activeScheduler) {
+                                if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+                                break;
+                            }
+
+                            const ocrRes = await scheduler.addJob('recognize', canvas);
+                            // Bebaskan memori canvas segera
+                            canvas.width = 0;
+                            canvas.height = 0;
+
+                            const rawText = (ocrRes && ocrRes.data && ocrRes.data.text) ? ocrRes.data.text.trim() : '';
+                            const confidence = (ocrRes && ocrRes.data && typeof ocrRes.data.confidence === 'number')
+                                ? ocrRes.data.confidence
+                                : null;
+
+                            if (!rawText) {
+                                if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+                                gagal++;
+                                tambahLogProses(`${file.name}: Teks kosong.`, 'warn');
+                            } else {
+                                const parsed = ekstrakDataDariTeks(rawText);
+                                const issues = validasiRecord(parsed, confidence);
+                                const meta = {
+                                    source: 'ocr',
+                                    rawText,
+                                    confidence,
+                                    passUsed: 1,
+                                    fileName: file.name,
+                                    thumbUrl,
+                                    issues
+                                };
+
+                                dataKendaraan.push(parsed);
+                                metaStore.set(parsed, meta);
+                                daftarRecSesi.push(parsed);
+                                berhasil++;
+
+                                const perluP2 = dualPassAktif && apakahPerluDualPass(parsed, issues, confidence);
+                                if (perluP2) {
+                                    antreanPass2.push({
+                                        file,
+                                        recRef: parsed,
+                                        p1Result: { rec: parsed, issues, confidence, rawText },
+                                        cachedRect: rect
+                                    });
+                                }
+
+                                const platLabel = parsed['No. Plat'] !== '-' ? parsed['No. Plat'] : 'cek';
+                                const confLabel = typeof confidence === 'number' ? `${Math.round(confidence)}%` : '-';
+                                const tag = [
+                                    prepInfo.diCrop ? 'crop' : null,
+                                    prepInfo.modeGelapDibalik ? 'invert' : null,
+                                    perluP2 ? '→antre P2' : null
+                                ].filter(Boolean).join(', ');
+                                tambahLogProses(
+                                    `${file.name} → ${platLabel} (conf ${confLabel})${tag ? ' [' + tag + ']' : ''}`,
+                                    perluP2 ? 'warn' : 'ok'
+                                );
+                            }
+                        } catch (fileErr) {
+                            if (batalkanProses) break;
+                            gagal++;
+                            console.error(`Gagal OCR ${file.name}:`, fileErr);
+                            tambahLogProses(`${file.name}: Error (${fileErr.message || 'gagal baca'}).`, 'err');
+                        }
+
+                        selesaiPass1++;
+                        const elapsed = (Date.now() - tPass1) / 1000;
+                        const eta = selesaiPass1 < files.length
+                            ? `Sisa ~${formatDurasi((files.length - selesaiPass1) * (elapsed / selesaiPass1))}`
+                            : 'Finalisasi Pass 1...';
+
+                        tampilkanProgress(true, {
+                            judul: `⏳ Memproses OCR (${workers.length} worker paralel)...`,
+                            phase: 'Pass 1 (Cepat)',
+                            selesai: selesaiPass1,
+                            total: files.length,
+                            pesan: eta,
+                            fileAktif: `[${selesaiPass1}/${files.length}] ${file.name}`,
+                            tampilBatal: true
+                        });
+
+                        // Batch render & save: file pertama langsung tampil, lalu per batch agar tidak O(n²)
+                        if (selesaiPass1 === 1 || selesaiPass1 % batchFlushEvery === 0 || selesaiPass1 === files.length) {
+                            simpanData();
+                            renderTabel();
+                        }
+                    }
+                };
+
+                const slotPekerja = [];
+                for (let k = 0; k < workers.length; k++) slotPekerja.push(jalankanPekerjaPass1());
+                await Promise.all(slotPekerja);
+
+                // ------------------------------------------------------------
+                // FASE 2: PASS 2 OTOMATIS (HANYA FILE ANOMALI, PSM 3 + OTSU)
+                // ------------------------------------------------------------
+                if (dualPassAktif && antreanPass2.length > 0 && !batalkanProses && activeScheduler) {
+                    const psmAuto = String(Tesseract.PSM?.AUTO ?? '3');
+                    tambahLogProses(`Menjalankan Dual-Pass untuk ${antreanPass2.length} file anomali (resolusi tinggi + soft-Otsu + PSM ${psmAuto})...`, 'info');
+
+                    await Promise.all(workers.map(w => w.setParameters({ tessedit_pageseg_mode: psmAuto })));
+
+                    let nextP2 = 0;
+                    let selesaiP2 = 0;
+                    const tPass2 = Date.now();
+
+                    const jalankanPekerjaPass2 = async () => {
+                        while (!batalkanProses && activeScheduler) {
+                            const idx = nextP2++;
+                            if (idx >= antreanPass2.length) break;
+                            const job = antreanPass2[idx];
+
+                            try {
+                                const img = await muatGambar(job.file);
+                                if (batalkanProses || !activeScheduler) break;
+
+                                const { canvas } = renderCanvasUntukOcr(img, {
+                                    smartOcr: true,
+                                    mode: 'accurate',
+                                    cachedRect: job.cachedRect
+                                });
+                                const ocrRes = await scheduler.addJob('recognize', canvas);
+                                canvas.width = 0;
+                                canvas.height = 0;
+
+                                const rawText2 = (ocrRes && ocrRes.data && ocrRes.data.text) ? ocrRes.data.text.trim() : '';
+                                const conf2 = (ocrRes && ocrRes.data && typeof ocrRes.data.confidence === 'number')
+                                    ? ocrRes.data.confidence
+                                    : null;
+
+                                if (rawText2) {
+                                    const parsed2 = ekstrakDataDariTeks(rawText2);
+                                    const issues2 = validasiRecord(parsed2, conf2);
+                                    const gabungan = gabungHasilDualPass(
+                                        job.p1Result,
+                                        { rec: parsed2, issues: issues2, confidence: conf2, rawText: rawText2 }
+                                    );
+
+                                    // Mutasi in-place agar referensi di dataKendaraan & metaStore tetap sinkron
+                                    const metaLama = metaStore.get(job.recRef);
+                                    Object.assign(job.recRef, gabungan.rec);
+                                    if (metaLama) {
+                                        metaLama.rawText = gabungan.rawText;
+                                        metaLama.confidence = gabungan.confidence;
+                                        metaLama.issues = gabungan.issues;
+                                        metaLama.passUsed = gabungan.passUsed;
+                                    }
+
+                                    if (gabungan.passUsed === 2) {
+                                        jumlahDualPassDiperbaiki++;
+                                        tambahLogProses(`P2 ${job.file.name} → Diperkuat (${job.recRef['No. Plat']}, conf ${Math.round(gabungan.confidence || 0)}%)`, 'ok');
+                                    }
+                                }
+                            } catch (p2Err) {
+                                if (!batalkanProses) {
+                                    console.warn(`Pass 2 gagal (${job.file.name}):`, p2Err);
+                                }
+                            }
+
+                            selesaiP2++;
+                            const elapsed = (Date.now() - tPass2) / 1000;
+                            const eta = selesaiP2 < antreanPass2.length
+                                ? `Sisa ~${formatDurasi((antreanPass2.length - selesaiP2) * (elapsed / selesaiP2))}`
+                                : 'Menyelesaikan Pass 2...';
+                            tampilkanProgress(true, {
+                                judul: `🔁 Pass 2 Otomatis (Memperbaiki ${antreanPass2.length} file sulit)...`,
+                                phase: 'Pass 2 (Teliti)',
+                                selesai: selesaiP2,
+                                total: antreanPass2.length,
+                                pesan: eta,
+                                fileAktif: `[${selesaiP2}/${antreanPass2.length}] ${job.file.name}`,
+                                tampilBatal: true
+                            });
+                        }
+                    };
+
+                    const slotP2 = [];
+                    for (let k = 0; k < Math.min(workers.length, antreanPass2.length); k++) slotP2.push(jalankanPekerjaPass2());
+                    await Promise.all(slotP2);
+                }
+
+                // Flush akhir
+                simpanData();
+                renderTabel();
+
+                const totalDetik = (Date.now() - tMulaiTotal) / 1000;
+                const perluCekSesi = daftarRecSesi.filter(r => ambilIssuesItem(r).length > 0).length;
+                const rataDetik = files.length > 0 ? (totalDetik / files.length).toFixed(1) : '0';
+                const infoWaktu = `⏱️ Total waktu: ${formatDurasi(totalDetik)} (~${rataDetik} dtk/file, ${workers.length} worker)${jumlahDualPassDiperbaiki > 0 ? ` • ${jumlahDualPassDiperbaiki} data diperkuat Dual-Pass` : ''}`;
+
+                tampilkanRingkasan(
+                    files.length,
+                    berhasil,
+                    perluCekSesi,
+                    gagal,
+                    batalkanProses ? '⚠️ Proses OCR Dibatalkan' : '✅ Hasil Ekstraksi OCR Selesai',
+                    infoWaktu
+                );
+
+                if (batalkanProses) {
+                    tampilkanNotifikasi(`⚠️ Proses dihentikan. ${berhasil} data berhasil disimpan.`, 'warning');
+                } else if (berhasil > 0) {
+                    tampilkanNotifikasi(`✅ Selesai dalam ${formatDurasi(totalDetik)}! ${berhasil} berhasil (${perluCekSesi} perlu dicek), ${gagal} gagal.`, perluCekSesi > 0 ? 'warning' : 'success');
+                } else {
+                    tampilkanNotifikasi('⚠️ Tidak ada teks yang berhasil diekstrak.', 'warning');
+                }
+            } catch (err) {
+                if (!batalkanProses) {
+                    console.error('Error fatal OCR:', err);
+                    tambahLogProses(`Gagal menjalankan OCR: ${err.message || err}`, 'err');
+                    tampilkanNotifikasi('❌ Gagal memulai OCR. Pastikan koneksi internet aktif lalu coba lagi.', 'error');
+                }
+            } finally {
+                if (activeScheduler) {
                     try {
-                        const result = await Tesseract.recognize(file, 'ind+eng', {
-                            logger: m => {
-                                if (m.status === 'recognizing text') {
-                                    const totalProg = ((i + idx + m.progress) / files.length) * 100;
-                                    tampilkan
+                        await activeScheduler.terminate();
+                    } catch (e) {
+                        console.warn('Gagal terminate scheduler:', e);
+                    }
+                    activeScheduler = null;
+                }
+                sedangMemproses = false;
+                batalkanProses = false;
+                inputEl.value = '';
+                document.getElementById('btnBatalProses').classList.add('hidden');
+                if (berhasil > 0 || gagal > 0) {
+                    tampilkanProgress(true, {
+                        judul: 'Selesai',
+                        phase: '',
+                        selesai: berhasil + gagal,
+                        total: files.length,
+                        pesan: 'Selesai',
+                        fileAktif: `Proses selesai: ${berhasil} berhasil, ${gagal} gagal/kosong.`,
+                        tampilBatal: false
+                    });
+                } else {
+                    tampilkanProgress(false);
+                }
+            }
+        });
+
+        // ============================================================
+        // 9. JALUR CEPAT 0% ERROR: MODAL TEMPEL TEKS / IMPOR .TXT
+        // ============================================================
+        function bacaTeksFile(file) {
+            if (typeof file.text === 'function') return file.text();
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(reader.error || new Error('Gagal membaca file'));
+                reader.readAsText(file, 'UTF-8');
+            });
+        }
+
+        function bukaModalTeks() {
+            document.getElementById('modalTeks').classList.remove('hidden');
+            updateDeteksiTeks();
+            setTimeout(() => document.getElementById('textareaImporTeks').focus(), 80);
+        }
+
+        function tutupModalTeks() {
+            document.getElementById('modalTeks').classList.add('hidden');
+        }
+
+        function bersihkanTextareaTeks() {
+            document.getElementById('textareaImporTeks').value = '';
+            updateDeteksiTeks();
+        }
+
+        function updateDeteksiTeks() {
+            const val = document.getElementById('textareaImporTeks').value || '';
+            const terdeteksi = val.trim() ? ekstrakBanyakDariTeks(val).length : 0;
+            document.getElementById('infoDeteksiTeks').textContent = `Terdeteksi: ${terdeteksi} data`;
+        }
+
+        document.getElementById('txtFileInput').addEventListener('change', async function (e) {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+
+            try {
+                const isiGabungan = [];
+                for (const f of files) {
+                    const txt = (await bacaTeksFile(f)).replace(/^\uFEFF/, '');
+                    if (txt.trim()) isiGabungan.push(txt);
+                }
+                const textarea = document.getElementById('textareaImporTeks');
+                textarea.value = textarea.value.trim()
+                    ? `${textarea.value.trim()}\n\n====\n${isiGabungan.join('\n\n====\n')}`
+                    : isiGabungan.join('\n\n====\n');
+                updateDeteksiTeks();
+                tampilkanNotifikasi(`📄 ${files.length} file teks dimuat. Klik "Ekstrak Sekarang".`, 'success');
+            } catch (err) {
+                tampilkanNotifikasi('❌ Gagal membaca file teks.', 'error');
+            } finally {
+                this.value = '';
+            }
+        });
+
+        function prosesImporTeks() {
+            const teks = document.getElementById('textareaImporTeks').value || '';
+            if (!teks.trim()) {
+                tampilkanNotifikasi('⚠️ Silakan tempel teks atau muat file .txt terlebih dahulu.', 'warning');
+                return;
+            }
+            const tMulai = performance.now();
+            const hasil = ekstrakBanyakDariTeks(teks);
+            if (hasil.length === 0) {
+                tampilkanNotifikasi('⚠️ Tidak ditemukan pola data kendaraan di teks tersebut.', 'warning');
+                return;
+            }
+
+            let perluCek = 0;
+            for (const item of hasil) {
+                dataKendaraan.push(item.rec);
+                metaStore.set(item.rec, {
+                    source: 'text',
+                    rawText: item.rawText,
+                    confidence: 100,
+                    passUsed: 0,
+                    fileName: 'Teks Langsung',
+                    thumbUrl: null,
+                    issues: item.issues
+                });
+                if (item.issues.length > 0) perluCek++;
+            }
+
+            const durasiMs = (performance.now() - tMulai).toFixed(1);
+            simpanData();
+            renderTabel();
+            tutupModalTeks();
+            bersihkanTextareaTeks();
+            tampilkanRingkasan(
+                hasil.length,
+                hasil.length,
+                perluCek,
+                0,
+                '✅ Hasil Ekstraksi Teks (0% Error OCR)',
+                `⚡ Selesai instan dalam ${durasiMs} ms`
+            );
+            tampilkanNotifikasi(`⚡ ${hasil.length} data berhasil diekstrak dari teks dalam ${durasiMs} ms!`, 'success');
+        }
+
+        // ============================================================
+        // 10. IMPOR FILE JSON (FLEKSIBEL & MULTI-FILE)
+        // ============================================================
+        function ekstrakArrayDariJson(parsedJson) {
+            if (Array.isArray(parsedJson)) return parsedJson;
+            if (parsedJson && typeof parsedJson === 'object') {
+                const wrapperKeys = ['data', 'records', 'items', 'hasil', 'kendaraan', 'rows', 'list', 'result', 'results'];
+                for (const key of wrapperKeys) {
+                    if (Array.isArray(parsedJson[key])) return parsedJson[key];
+                }
+                const kandidatRecord = normalisasiRecord(parsedJson);
+                if (apakahRecordValid(kandidatRecord) || typeof parsedJson.text === 'string' || typeof parsedJson.raw_text === 'string') {
+                    return [parsedJson];
+                }
+                for (const val of Object.values(parsedJson)) {
+                    if (Array.isArray(val) && val.length > 0 && typeof val[0] === 'object') {
+                        return val;
+                    }
+                }
+            }
+            return [];
+        }
+
+        document.getElementById('fileInput').addEventListener('change', async function (e) {
+            const inputEl = this;
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+
+            if (sedangMemproses) {
+                tampilkanNotifikasi('⚠️ Tunggu proses lain selesai dulu ya bos.', 'warning');
+                inputEl.value = '';
+                return;
+            }
+
+            sedangMemproses = true;
+            bersihkanLogProses();
+            document.getElementById('ringkasanHasil').classList.add('hidden');
+            tampilkanProgress(true, {
+                judul: '📂 Sedang mengimpor file JSON...',
+                phase: 'JSON',
+                selesai: 0,
+                total: files.length,
+                pesan: 'Membaca file...',
+                fileAktif: 'Memulai impor JSON...',
+                tampilBatal: false
+            });
+
+            let fileBerhasil = 0;
+            let fileGagal = 0;
+            let totalBarisMasuk = 0;
+            let totalPerluCek = 0;
+
+            try {
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    try {
+                        const rawText = (await bacaTeksFile(file)).replace(/^\uFEFF/, '').trim();
+                        if (!rawText) throw new Error('Isi file kosong');
+
+                        const parsed = JSON.parse(rawText);
+                        const daftar = ekstrakArrayDariJson(parsed);
+                        if (daftar.length === 0) throw new Error('Struktur JSON tidak berisi data kendaraan yang dikenali');
+
+                        let jumlahDariFile = 0;
+                        for (const item of daftar) {
+                            if (typeof item === 'string' && item.trim()) {
+                                const rec = ekstrakDataDariTeks(item);
+                                const issues = validasiRecord(rec, null);
+                                dataKendaraan.push(rec);
+                                metaStore.set(rec, { source: 'json', rawText: item, confidence: null, passUsed: 0, fileName: file.name, thumbUrl: null, issues });
+                                if (issues.length > 0) totalPerluCek++;
+                                jumlahDariFile++;
+                            } else if (item && typeof item === 'object') {
+                                let rec = normalisasiRecord(item);
+                                const rawTeksItem = typeof item.text === 'string' ? item.text : (typeof item.raw_text === 'string' ? item.raw_text : '');
+                                if (!apakahRecordValid(rec) && rawTeksItem) {
+                                    rec = ekstrakDataDariTeks(rawTeksItem);
+                                }
+                                const issues = validasiRecord(rec, null);
+                                dataKendaraan.push(rec);
+                                metaStore.set(rec, { source: 'json', rawText: rawTeksItem, confidence: null, passUsed: 0, fileName: file.name, thumbUrl: null, issues });
+                                if (issues.length > 0) totalPerluCek++;
+                                jumlahDariFile++;
+                            }
+                        }
+
+                        if (jumlahDariFile === 0) throw new Error('Tidak ada baris data yang valid');
+                        totalBarisMasuk += jumlahDariFile;
+                        fileBerhasil++;
+                        tambahLogProses(`${file.name} → Masuk ${jumlahDariFile} data.`, 'ok');
+                    } catch (err) {
+                        fileGagal++;
+                        console.error(`Gagal impor JSON (${file.name}):`, err);
+                        tambahLogProses(`${file.name}: Gagal (${err.message || 'format tidak valid'}).`, 'err');
+                    }
+
+                    tampilkanProgress(true, {
+                        selesai: i + 1,
+                        total: files.length,
+                        pesan: i + 1 === files.length ? 'Selesai' : 'Membaca berikutnya...',
+                        fileAktif: `[${i + 1}/${files.length}] ${file.name}`
+                    });
+                }
+
+                simpanData();
+                renderTabel();
+                tampilkanRingkasan(files.length, fileBerhasil, totalPerluCek, fileGagal, '✅ Hasil Impor JSON');
+
+                if (totalBarisMasuk > 0) {
+                    tampilkanNotifikasi(`✅ Berhasil mengimpor ${totalBarisMasuk} data dari ${fileBerhasil} file JSON.`, 'success');
+                } else {
+                    tampilkanNotifikasi('❌ Tidak ada data JSON yang berhasil diimpor. Cek log untuk detail.', 'error');
+                }
+            } finally {
+                sedangMemproses = false;
+                inputEl.value = '';
+            }
+        });
+
+        // ============================================================
+        // 11. RENDER TABEL (HIGHLIGHT VALIDASI + FILTER PERLU DICEK)
+        // ============================================================
+        function renderTabel() {
+            const tbody = document.getElementById('tabelBody');
+            const kataKunci = (document.getElementById('inputCari').value || '').toLowerCase().trim();
+
+            const daftarTampil = [];
+            dataKendaraan.forEach((item, indexAsli) => {
+                const issues = ambilIssuesItem(item);
+                if (hanyaTampilPerluCek && issues.length === 0) return;
+
+                if (kataKunci) {
+                    const cocok = FIELD_KEYS.some(k => String(item[k] || '').toLowerCase().includes(kataKunci));
+                    if (!cocok) return;
+                }
+                daftarTampil.push({ item, indexAsli, issues });
+            });
+
+            updateJumlahData(daftarTampil.length);
+
+            if (dataKendaraan.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="11" class="px-4 py-10 text-center text-slate-500">
+                            Belum ada data.<br>
+                            Klik <strong>🖼️ Pilih Gambar (OCR)</strong>, <strong>📋 Tempel Teks / .TXT</strong>, atau <strong>📂 Impor JSON</strong> untuk memulai.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            if (daftarTampil.length === 0) {
+                const pesanKosong = hanyaTampilPerluCek && !kataKunci
+                    ? 'Mantap! Tidak ada data yang perlu dicek 🎉'
+                    : `Tidak ditemukan data yang cocok dengan filter${kataKunci ? ` "<strong>${escapeHtml(kataKunci)}</strong>"` : ''}.`;
+                tbody.innerHTML = `<tr><td colspan="11" class="px-4 py-8 text-center text-slate-500">${pesanKosong}</td></tr>`;
+                return;
+            }
+
+            const kelasSel = (issues, field) => {
+                const err = issues.find(i => i.field === field && i.severity === 'error');
+                if (err) return { cls: 'bg-red-50 text-red-900 font-semibold', title: err.message };
+                const warn = issues.find(i => i.field === field && i.severity === 'warn');
+                if (warn) return { cls: 'bg-amber-50 text-amber-900', title: warn.message };
+                return { cls: '', title: '' };
+            };
+
+            const htmlRows = daftarTampil.map(({ item, indexAsli, issues }, urutan) => {
+                const meta = metaStore.get(item);
+                const adaError = issues.some(i => i.severity === 'error');
+                const adaWarn = issues.some(i => i.severity === 'warn');
+                const rowTone = adaError ? 'bg-red-50/30 hover:bg-red-50/60'
+                    : adaWarn ? 'bg-amber-50/30 hover:bg-amber-50/60'
+                    : 'hover:bg-slate-50';
+
+                const badges = [];
+                if (meta?.source === 'text') {
+                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold bg-teal-100 text-teal-800 rounded">Teks</span>`);
+                } else if (meta?.source === 'ocr' && typeof meta.confidence === 'number') {
+                    const c = Math.round(meta.confidence);
+                    const bTone = c < 60 ? 'bg-red-100 text-red-800'
+                        : c < CONFIDENCE_WARN_THRESHOLD ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800';
+                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-semibold ${bTone} rounded">${c}%</span>`);
+                }
+                if (meta?.passUsed === 2) {
+                    badges.push(`<span class="px-1 py-0.5 text-[10px] font-bold bg-purple-100 text-purple-700 rounded" title="Diperkuat Dual-Pass">P2</span>`);
+                }
+                if (adaError) {
+                    const ringkasErr = issues.filter(i => i.severity === 'error').map(i => i.message).join('; ');
+                    badges.push(`<span class="px-1.5 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded" title="${escapeHtml(ringkasErr)}">Cek!</span>`);
+                }
+
+                const cPlat = kelasSel(issues, 'No. Plat');
+                const cNama = kelasSel(issues, 'Nama Pemilik');
+                const cNik = kelasSel(issues, 'NIK');
+                const cVin = kelasSel(issues, 'No. Rangka');
+                const cMesin = kelasSel(issues, 'No. Mesin');
+                const cThn = kelasSel(issues, 'Tahun');
+                const cTgl = kelasSel(issues, 'Tgl. Daftar');
+
+                const merekTipe = [item['Merek'], item['Tipe']].filter(v => v && v !== '-').join(' / ') || '-';
+
+                return `
+                    <tr class="${rowTone} transition">
+                        <td class="px-3 py-2.5 text-center text-slate-500 font-medium">${urutan + 1}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap ${cPlat.cls}" title="${escapeHtml(cPlat.title)}">
+                            <div class="font-semibold text-slate-900">${escapeHtml(item['No. Plat'])}</div>
+                            ${badges.length > 0 ? `<div class="flex flex-wrap gap-1 mt-0.5">${badges.join('')}</div>` : ''}
+                        </td>
+                        <td class="px-3 py-2.5 text-slate-800 ${cNama.cls}" title="${escapeHtml(cNama.title)}">${escapeHtml(item['Nama Pemilik'])}</td>
+                        <td class="px-3 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap ${cNik.cls}" title="${escapeHtml(cNik.title)}">${escapeHtml(item['NIK'])}</td>
+                        <td class="px-3 py-2.5 text-slate-600 max-w-[190px] truncate" title="${escapeHtml(item['Alamat'])}">${escapeHtml(item['Alamat'])}</td>
+                        <td class="px-3 py-2.5 text-slate-700">${escapeHtml(merekTipe)}</td>
+                        <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap ${cThn.cls}" title="${escapeHtml(cThn.title)}">${escapeHtml(item['Tahun'])}</td>
+                        <td class="px-3 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap ${cVin.cls}" title="${escapeHtml(cVin.title)}">${escapeHtml(item['No. Rangka'])}</td>
+                        <td class="px-3 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap ${cMesin.cls}" title="${escapeHtml(cMesin.title)}">${escapeHtml(item['No. Mesin'])}</td>
+                        <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap ${cTgl.cls}" title="${escapeHtml(cTgl.title)}">${escapeHtml(item['Tgl. Daftar'])}</td>
+                        <td class="px-3 py-2.5 text-center whitespace-nowrap">
+                            <button type="button" onclick="bukaModalEdit(${indexAsli})" class="bg-blue-50 text-blue-700 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg text-xs font-medium mr-1 transition">
+                                ✏️ Edit
+                            </button>
+                            <button type="button" onclick="konfirmasiHapusBaris(${indexAsli})" class="bg-red-50 text-red-700 hover:bg-red-100 px-2.5 py-1.5 rounded-lg text-xs font-medium transition">
+                                🗑️
+                            </button>
+                        </td>
+                    </tr>`;
+            }).join('');
+
+            tbody.innerHTML = htmlRows;
+        }
+
+        // ============================================================
+        // 12. MODAL TAMBAH / EDIT (DENGAN PRATINJAU GAMBAR & VALIDASI)
+        // ============================================================
+        function bangunInputForm(nilaiAwal = {}, issues = []) {
+            const container = document.getElementById('containerFieldForm');
+            container.innerHTML = FIELD_KEYS.map((key, i) => {
+                const val = nilaiAwal[key] && nilaiAwal[key] !== '-' ? nilaiAwal[key] : '';
+                const err = issues.find(x => x.field === key && x.severity === 'error');
+                const warn = !err ? issues.find(x => x.field === key && x.severity === 'warn') : null;
+                const borderCls = err
+                    ? 'border-red-400 bg-red-50/40 focus:ring-red-400'
+                    : warn
+                        ? 'border-amber-400 bg-amber-50/40 focus:ring-amber-400'
+                        : 'border-slate-300 bg-white focus:ring-blue-500';
+                const hint = err ? `<p class="text-[10px] text-red-600 mt-0.5">${escapeHtml(err.message)}</p>`
+                    : warn ? `<p class="text-[10px] text-amber-700 mt-0.5">${escapeHtml(warn.message)}</p>`
+                    : '';
+                const spanFull = key === 'Alamat' ? 'sm:col-span-2' : '';
+
+                return `
+                    <div class="${spanFull}">
+                        <label for="field_${i}" class="block text-xs font-semibold text-slate-600 mb-1">${escapeHtml(key)}</label>
+                        <input type="text" id="field_${i}" data-key="${escapeHtml(key)}" value="${escapeHtml(val)}"
+                            placeholder="-"
+                            class="w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 ${borderCls}">
+                        ${hint}
+                    </div>`;
+            }).join('');
+        }
+
+        function tampilkanPeringatanModal(issues) {
+            const box = document.getElementById('boxPeringatanValidasi');
+            const list = document.getElementById('listPeringatanValidasi');
+            if (!issues || issues.length === 0) {
+                box.classList.add('hidden');
+                list.innerHTML = '';
+                return;
+            }
+            list.innerHTML = issues.map(i =>
+                `<li class="${i.severity === 'error' ? 'text-red-700 font-semibold' : 'text-amber-800'}"><strong>${escapeHtml(i.field)}:</strong> ${escapeHtml(i.message)}</li>`
+            ).join('');
+            box.classList.remove('hidden');
+        }
+
+        function aturLayoutModalReferensi(tampilGambar, tampilTeks) {
+            const kolRef = document.getElementById('kolomReferensiOcr');
+            const kolInput = document.getElementById('kolomInputForm');
+            const adaRef = tampilGambar || tampilTeks;
+            kolRef.classList.toggle('hidden', !adaRef);
+            kolInput.classList.toggle('lg:col-span-7', adaRef);
+            kolInput.classList.toggle('lg:col-span-12', !adaRef);
+        }
+
+        function bukaModalTambah() {
+            editIndex = -1;
+            document.getElementById('modalFormJudul').textContent = '➕ Tambah Data Kendaraan';
+            document.getElementById('modalFormBadgeMeta').classList.add('hidden');
+            document.getElementById('boxPreviewGambar').classList.add('hidden');
+            document.getElementById('boxTeksOcr').classList.add('hidden');
+            aturLayoutModalReferensi(false, false);
+            tampilkanPeringatanModal([]);
+            bangunInputForm(buatRecordKosong(), []);
+            document.getElementById('modalForm').classList.remove('hidden');
+        }
+
+        function bukaModalEdit(index) {
+            const item = dataKendaraan[index];
+            if (!item) return;
+
+            editIndex = index;
+            const meta = metaStore.get(item) || {};
+            const issues = ambilIssuesItem(item);
+
+            document.getElementById('modalFormJudul').textContent = `✏️ Detail / Edit Data (#${index + 1})`;
+            const badgeMeta = document.getElementById('modalFormBadgeMeta');
+            if (meta.source === 'ocr') {
+                const c = typeof meta.confidence === 'number' ? ` • Conf ${Math.round(meta.confidence)}%` : '';
+                const p = meta.passUsed === 2 ? ' • Dual-Pass P2' : '';
+                badgeMeta.textContent = `OCR${c}${p}${meta.fileName ? ` • ${meta.fileName}` : ''}`;
+                badgeMeta.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800';
+                badgeMeta.classList.remove('hidden');
+            } else if (meta.source === 'text') {
+                badgeMeta.textContent = 'Teks Langsung (0% Error OCR)';
+                badgeMeta.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800';
+                badgeMeta.classList.remove('hidden');
+            } else {
+                badgeMeta.classList.add('hidden');
+            }
+
+            const boxGambar = document.getElementById('boxPreviewGambar');
+            const imgEl = document.getElementById('previewGambarOcr');
+            const adaGambar = Boolean(meta.thumbUrl);
+            if (adaGambar) {
+                imgEl.src = meta.thumbUrl;
+                boxGambar.classList.remove('hidden');
+            } else {
+                imgEl.src = '';
+                boxGambar.classList.add('hidden');
+            }
+
+            const boxTeks = document.getElementById('boxTeksOcr');
+            const txtEl = document.getElementById('previewTeksOcr');
+            const adaTeks = Boolean(meta.rawText);
+            if (adaTeks) {
+                txtEl.value = meta.rawText;
+                boxTeks.classList.remove('hidden');
+            } else {
+                txtEl.value = '';
+                boxTeks.classList.add('hidden');
+            }
+
+            aturLayoutModalReferensi(adaGambar, adaTeks);
+            tampilkanPeringatanModal(issues);
+            bangunInputForm(item, issues);
+            document.getElementById('modalForm').classList.remove('hidden');
+        }
+
+        function ambilNilaiDariForm() {
+            const rec = buatRecordKosong();
+            FIELD_KEYS.forEach((key, i) => {
+                const el = document.getElementById(`field_${i}`);
+                rec[key] = el ? bersihkanNilai(el.value) : '-';
+            });
+            return rec;
+        }
+
+        function jalankanAutoKoreksiForm() {
+            const rec = terapkanAutoKoreksi(ambilNilaiDariForm());
+            const issues = validasiRecord(rec, null);
+            bangunInputForm(rec, issues);
+            tampilkanPeringatanModal(issues);
+            tampilkanNotifikasi('🧹 Kolom dirapikan & diperiksa ulang.', 'success');
+        }
+
+        function ulangiParsingDariOcr() {
+            const teks = document.getElementById('previewTeksOcr').value || '';
+            const rec = ekstrakDataDariTeks(teks);
+            const issues = validasiRecord(rec, null);
+            bangunInputForm(rec, issues);
+            tampilkanPeringatanModal(issues);
+            tampilkanNotifikasi('🔄 Kolom diisi ulang dari teks sumber.', 'success');
+        }
+
+        function tutupModalForm() {
+            document.getElementById('modalForm').classList.add('hidden');
+            editIndex = -1;
+        }
+
+        function simpanFormKendaraan(event) {
+            event.preventDefault();
+            const recordBaru = ambilNilaiDariForm();
+            const issuesBaru = validasiRecord(recordBaru, null);
+
+            if (editIndex >= 0 && dataKendaraan[editIndex]) {
+                const itemLama = dataKendaraan[editIndex];
+                const metaLama = metaStore.get(itemLama) || { source: 'manual', rawText: '', confidence: null, passUsed: 0, fileName: '', thumbUrl: null };
+                // Setelah diperiksa/disimpan manual, validasi mengikuti isi terbaru (confidence lama tidak lagi memaksa warning jika semua field valid)
+                metaLama.issues = issuesBaru;
+                if (metaLama.source === 'ocr' && issuesBaru.length === 0) metaLama.confidence = 100;
+                dataKendaraan[editIndex] = recordBaru;
+                metaStore.delete(itemLama);
+                metaStore.set(recordBaru, metaLama);
+                tampilkanNotifikasi('✅ Data berhasil diperbarui.', 'success');
+            } else {
+                dataKendaraan.push(recordBaru);
+                metaStore.set(recordBaru, { source: 'manual', rawText: '', confidence: null, passUsed: 0, fileName: '', thumbUrl: null, issues: issuesBaru });
+                tampilkanNotifikasi('✅ Data baru berhasil ditambahkan.', 'success');
+            }
+
+            simpanData();
+            renderTabel();
+            tutupModalForm();
+        }
+
+        // ============================================================
+        // 13. KONFIRMASI HAPUS (TANPA confirm())
+        // ============================================================
+        function bukaModalKonfirmasi(judul, pesan, callback) {
+            confirmCallback = callback;
+            document.getElementById('konfirmasiJudul').textContent = judul;
+            document.getElementById('konfirmasiPesan').textContent = pesan;
+            document.getElementById('modalKonfirmasi').classList.remove('hidden');
+        }
+
+        function tutupModalKonfirmasi() {
+            confirmCallback = null;
+            document.getElementById('modalKonfirmasi').classList.add('hidden');
+        }
+
+        function eksekusiKonfirmasi() {
+            const cb = confirmCallback;
+            tutupModalKonfirmasi();
+            if (typeof cb === 'function') cb();
+        }
+
+        function konfirmasiHapusBaris(index) {
+            const item = dataKendaraan[index];
+            if (!item) return;
+            const label = item['No. Plat'] !== '-' ? item['No. Plat'] : `baris #${index + 1}`;
+            bukaModalKonfirmasi(
+                'Hapus Data?',
+                `Yakin ingin menghapus data kendaraan (${label})?`,
+                () => {
+                    lepasThumbUrl(item);
+                    metaStore.delete(item);
+                    dataKendaraan.splice(index, 1);
+                    simpanData();
+                    renderTabel();
+                    tampilkanNotifikasi('🗑️ Data berhasil dihapus.', 'success');
+                }
+            );
+        }
+
+        function konfirmasiHapusSemua() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('ℹ️ Tidak ada data untuk dihapus.', 'warning');
+                return;
+            }
+            bukaModalKonfirmasi(
+                'Hapus Semua Data?',
+                `Semua ${dataKendaraan.length} data kendaraan akan dihapus dari tabel dan penyimpanan browser. Pastikan sudah di-ekspor jika masih diperlukan.`,
+                () => {
+                    for (const item of dataKendaraan) lepasThumbUrl(item);
+                    dataKendaraan = [];
+                    metaStore.clear();
+                    hanyaTampilPerluCek = false;
+                    const btn = document.getElementById('btnFilterCek');
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs sm:text-sm font-medium transition whitespace-nowrap';
+                    simpanData();
+                    renderTabel();
+                    document.getElementById('ringkasanHasil').classList.add('hidden');
+                    tampilkanProgress(false);
+                    tampilkanNotifikasi('🗑️ Semua data berhasil dihapus.', 'success');
+                }
+            );
+        }
+
+        // ============================================================
+        // 14. EKSPOR JSON, SALIN JSON & SIMPAN KE EXCEL (18 KOLOM BERSIH)
+        // ============================================================
+        function buatTimestampNamaFile() {
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        }
+
+        function eksporJSON() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('⚠️ Belum ada data untuk diekspor ke JSON.', 'warning');
+                return;
+            }
+            try {
+                const payload = dataKendaraan.map(ambilFieldMurni);
+                const jsonString = JSON.stringify(payload, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `data_kendaraan_${buatTimestampNamaFile()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                tampilkanNotifikasi(`📤 ${dataKendaraan.length} data berhasil diekspor ke JSON.`, 'success');
+            } catch (err) {
+                console.error('Gagal ekspor JSON:', err);
+                tampilkanNotifikasi('❌ Gagal mengekspor file JSON.', 'error');
+            }
+        }
+
+        function sanitasiNamaFile(teks) {
+            // Hapus karakter tidak aman untuk nama file Windows/macOS/Linux
+            let bersih = String(teks || '')
+                .replace(/[^a-zA-Z0-9\s\-_]/g, '')
+                .trim()
+                .replace(/\s+/g, '_')
+                .replace(/_+/g, '_')
+                .replace(/^[_\-]+|[_\-]+$/g, '')
+                .slice(0, 50);
+
+            if (/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(bersih)) {
+                bersih = `DATA_${bersih}`;
+            }
+            return bersih;
+        }
+
+        function buatNamaFilePerKendaraan(item, idx, daftarTerpakai) {
+            const padIdx = String(idx + 1).padStart(3, '0');
+            let base = '';
+
+            if (item['No. Plat'] && item['No. Plat'] !== '-') {
+                base = sanitasiNamaFile(item['No. Plat'].toUpperCase());
+            } else if (item['No. Rangka'] && item['No. Rangka'] !== '-') {
+                base = sanitasiNamaFile(item['No. Rangka'].toUpperCase());
+            } else if (item['Nama Pemilik'] && item['Nama Pemilik'] !== '-') {
+                base = sanitasiNamaFile(item['Nama Pemilik'].toUpperCase());
+            }
+
+            if (!base) base = `kendaraan_${padIdx}`;
+
+            let kandidat = `${base}.json`;
+            let counter = 2;
+            // Cegah nama file ganda agar tidak saling menimpa di dalam ZIP (case-insensitive)
+            while (daftarTerpakai.has(kandidat.toLowerCase())) {
+                kandidat = `${base}_${counter}.json`;
+                counter++;
+            }
+            daftarTerpakai.add(kandidat.toLowerCase());
+            return kandidat;
+        }
+
+        async function eksporJSONZip() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('⚠️ Belum ada data untuk diekspor ke ZIP.', 'warning');
+                return;
+            }
+            if (typeof JSZip === 'undefined') {
+                tampilkanNotifikasi('❌ Library ZIP (JSZip) gagal dimuat. Periksa koneksi internet Anda.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btnEksporZip');
+            const labelAsli = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '⏳ Membuat ZIP...';
+            }
+
+            try {
+                tampilkanNotifikasi(`🗜️ Mengemas ${dataKendaraan.length} file JSON ke ZIP...`, 'processing');
+
+                const zip = new JSZip();
+                const namaTerpakai = new Set();
+
+                dataKendaraan.forEach((item, idx) => {
+                    const dataMurni = ambilFieldMurni(item);
+                    const namaFile = buatNamaFilePerKendaraan(dataMurni, idx, namaTerpakai);
+                    // Setiap kendaraan disimpan sebagai 1 file JSON objek utuh (18 kolom bersih)
+                    zip.file(namaFile, JSON.stringify(dataMurni, null, 2));
+                });
+
+                const zipBlob = await zip.generateAsync({
+                    type: 'blob',
+                    compression: 'DEFLATE',
+                    compressionOptions: { level: 6 }
+                });
+
+                const url = URL.createObjectURL(zipBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `data_kendaraan_json_${buatTimestampNamaFile()}.zip`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                tampilkanNotifikasi(`🗜️ Berhasil! ${dataKendaraan.length} file JSON dikemas dalam 1 file ZIP.`, 'success');
+            } catch (err) {
+                console.error('Gagal ekspor ZIP:', err);
+                tampilkanNotifikasi('❌ Gagal membuat file ZIP.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = labelAsli;
+                }
+            }
+        }
+
+        function salinJSON() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('⚠️ Belum ada data untuk disalin.', 'warning');
+                return;
+            }
+            try {
+                const jsonString = JSON.stringify(dataKendaraan.map(ambilFieldMurni), null, 2);
+                const temp = document.createElement('textarea');
+                temp.value = jsonString;
+                temp.setAttribute('readonly', '');
+                temp.style.position = 'fixed';
+                temp.style.top = '-9999px';
+                temp.style.opacity = '0';
+                document.body.appendChild(temp);
+                temp.select();
+                const sukses = document.execCommand('copy');
+                document.body.removeChild(temp);
+                if (sukses) {
+                    tampilkanNotifikasi(`📑 JSON berisi ${dataKendaraan.length} data berhasil disalin ke clipboard.`, 'success');
+                } else {
+                    tampilkanNotifikasi('⚠️ Browser menolak salin otomatis. Gunakan tombol Ekspor JSON.', 'warning');
+                }
+            } catch (err) {
+                console.error('Gagal salin JSON:', err);
+                tampilkanNotifikasi('❌ Gagal menyalin JSON. Gunakan tombol Ekspor JSON.', 'error');
+            }
+        }
+
+        function simpanKeExcel() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('⚠️ Belum ada data untuk disimpan ke Excel.', 'warning');
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                tampilkanNotifikasi('❌ Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
+                return;
+            }
+            try {
+                const rows = dataKendaraan.map((item, idx) => {
+                    const row = { 'No': idx + 1 };
+                    for (const key of FIELD_KEYS) row[key] = bersihkanNilai(item[key]);
+                    return row;
+                });
+
+                const ws = XLSX.utils.json_to_sheet(rows);
+                ws['!cols'] = [{ wch: 6 }, ...FIELD_KEYS.map(key => {
+                    let maxLen = key.length;
+                    for (const r of rows) {
+                        const len = String(r[key] || '').length;
+                        if (len > maxLen) maxLen = len;
+                    }
+                    return { wch: Math.min(Math.max(maxLen + 3, 12), 45) };
+                })];
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Data Kendaraan');
+                XLSX.writeFile(wb, `data_kendaraan_${buatTimestampNamaFile()}.xlsx`);
+                tampilkanNotifikasi(`📥 ${dataKendaraan.length} data berhasil disimpan ke Excel.`, 'success');
+            } catch (err) {
+                console.error('Gagal ekspor Excel:', err);
+                tampilkanNotifikasi('❌ Gagal membuat file Excel.', 'error');
+            }
+        }
+
+        // ============================================================
+        // 15. KEYBOARD SHORTCUT & INISIALISASI AWAL
+        // ============================================================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                tutupModalForm();
+                tutupModalKonfirmasi();
+                tutupModalTeks();
+            }
+        });
+
+        window.addEventListener('load', muatData);
+    </script>
+</body>
+</html>
