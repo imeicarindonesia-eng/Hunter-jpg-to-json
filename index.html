@@ -34,20 +34,47 @@
     <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-lg p-6">
         <h1 class="text-2xl font-bold text-center text-primary mb-6">🚗 EKSTRAK GAMBAR JSON</h1>
         
-        <!-- Progress Bar OCR -->
-        <div id="progressSection" class="hidden mb-6">
-            <p class="text-sm text-gray-600 mb-2">⏳ Sedang mengekstrak teks dari gambar...</p>
-            <div class="w-full bg-gray-200 rounded-full h-4">
+        <!-- ⚠️ Informasi Batas -->
+        <div class="bg-blue-50 border-l-4 border-blue-500 p-3 mb-4 text-sm text-blue-700">
+            💡 <strong>Saran:</strong> Disarankan memproses <strong>50–100 file</strong> per sesi agar lancar. 
+            Maksimal didukung: <strong>500 file</strong>. Jangan tutup halaman saat proses berjalan ya bos!
+        </div>
+
+        <!-- Progress Bar -->
+        <div id="progressSection" class="hidden mb-6 p-4 bg-gray-50 rounded-lg border">
+            <p class="text-sm font-medium text-gray-700 mb-2">⏳ Sedang mengekstrak teks dari gambar...</p>
+            <div class="w-full bg-gray-200 rounded-full h-4 mb-2">
                 <div id="progressBar" class="bg-processing h-4 rounded-full transition-all duration-300" style="width: 0%"></div>
             </div>
-            <p id="progressText" class="text-xs text-gray-500 mt-1 text-center">0%</p>
+            <div class="flex justify-between text-xs text-gray-500">
+                <span id="progressText">0 / 0 file — 0%</span>
+                <span id="perkiraanWaktu">Siap</span>
+            </div>
+        </div>
+
+        <!-- Hasil Ringkasan -->
+        <div id="ringkasanHasil" class="hidden mb-6 p-4 bg-green-50 rounded-lg border border-green-200">
+            <h3 class="font-bold text-green-800 mb-2">✅ Hasil Ekstraksi</h3>
+            <div class="grid grid-cols-3 gap-3 text-sm">
+                <div>
+                    <p class="text-gray-500">Total File</p>
+                    <p id="hasilTotal" class="font-bold text-lg">0</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Berhasil</p>
+                    <p id="hasilBerhasil" class="font-bold text-lg text-green-600">0</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Gagal</p>
+                    <p id="hasilGagal" class="font-bold text-lg text-red-600">0</p>
+                </div>
+            </div>
         </div>
 
         <!-- Tombol Aksi -->
         <div class="flex flex-wrap gap-3 mb-6">
-            <!-- Baru: Pilih Banyak Gambar Sekaligus -->
             <label class="bg-processing text-white px-4 py-2 rounded-lg hover:bg-purple-800 transition font-medium cursor-pointer">
-                🖼️ Pilih Banyak Gambar
+                🖼️ Pilih Gambar (Maks 500)
                 <input type="file" id="gambarInput" accept="image/*" multiple class="hidden">
             </label>
             <label class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition font-medium cursor-pointer">
@@ -87,7 +114,10 @@
                 </thead>
                 <tbody id="tabelBody">
                     <tr>
-                        <td colspan="10" class="border px-4 py-8 text-center text-gray-500">Belum ada data — pilih gambar atau impor file JSON</td>
+                        <td colspan="10" class="border px-4 py-8 text-center text-gray-500">
+                            Belum ada data<br>
+                            Klik tombol 🖼️ <strong>Pilih Gambar</strong> untuk memulai
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -101,6 +131,7 @@
 
     <script>
         let dataKendaraan = [];
+        let sedangMemproses = false;
 
         const FIELD_KEYS = [
             "No. Plat", "Nama Pemilik", "Alamat", "NIK", "No. HP", 
@@ -129,22 +160,34 @@
             
             teks.textContent = pesan;
             notifikasi.classList.remove('hidden');
-            setTimeout(() => notifikasi.classList.add('hidden'), 4000);
+            setTimeout(() => notifikasi.classList.add('hidden'), 5000);
         }
 
         // === PROGRESS BAR ===
-        function tampilkanProgress(show, persen = 0, teks = '') {
+        function tampilkanProgress(show, selesai = 0, total = 0, pesan = '') {
             const section = document.getElementById('progressSection');
             const bar = document.getElementById('progressBar');
             const text = document.getElementById('progressText');
+            const estimasi = document.getElementById('perkiraanWaktu');
             
             if (show) {
                 section.classList.remove('hidden');
+                const persen = total > 0 ? Math.round((selesai / total) * 100) : 0;
                 bar.style.width = persen + '%';
-                text.textContent = teks + ' ' + persen + '%';
+                text.textContent = `${selesai} / ${total} file — ${persen}%`;
+                estimasi.textContent = pesan;
             } else {
                 section.classList.add('hidden');
             }
+        }
+
+        // === RINGKASAN HASIL ===
+        function tampilkanRingkasan(total, berhasil, gagal) {
+            const el = document.getElementById('ringkasanHasil');
+            el.classList.remove('hidden');
+            document.getElementById('hasilTotal').textContent = total;
+            document.getElementById('hasilBerhasil').textContent = berhasil;
+            document.getElementById('hasilGagal').textContent = gagal;
         }
 
         // === SIMPAN & MUAT DATA ===
@@ -155,7 +198,6 @@
                     dataKendaraan = JSON.parse(simpanan);
                 } catch (e) {
                     dataKendaraan = [];
-                    tampilkanNotifikasi('Data tersimpan rusak', 'warning');
                 }
             }
             renderTabel();
@@ -194,148 +236,79 @@
             };
 
             for (let b of baris) {
-                // No. Plat / Nopol
-                let m = b.match(/(Nopol|No\.?\s*Plat|Plat)\s*[:：]?\s*([A-Z]{1,2}\s?[0-9]{1,4}\s?[A-Z0-9]{0,4})/i);
+                let m;
+                m = b.match(/(Nopol|No\.?\s*Plat|Plat)\s*[:：]?\s*([A-Z]{1,2}\s?[0-9]{1,4}\s?[A-Z0-9]{0,4})/i);
                 if (m) data['No. Plat'] = m[2].toUpperCase().replace(/\s+/g, ' ').trim();
                 m = b.match(/^([A-Z]{1,2}\s?[0-9]{1,4}\s?[A-Z0-9]{0,4})$/);
                 if (m && data['No. Plat'] === '-') data['No. Plat'] = m[1];
-
-                // Pemilik
                 m = b.match(/(Pemilik|Nama)\s*[:：]\s*(.+)/i);
                 if (m) data['Nama Pemilik'] = m[2].trim();
-
-                // Alamat
                 m = b.match(/(Alamat)\s*[:：]\s*(.+)/i);
                 if (m) data['Alamat'] = m[2].trim();
-
-                // NIK
                 m = b.match(/(NIK)\s*[:：]\s*([0-9]+)/i);
                 if (m) data['NIK'] = m[2];
-
-                // Pekerjaan
                 m = b.match(/(Pekerjaan)\s*[:：]\s*(.+)/i);
                 if (m) data['Pekerjaan'] = m[2].trim();
-
-                // Merek
                 m = b.match(/(Merek|Merk)\s*[:：]\s*(.+)/i);
                 if (m) data['Merek'] = m[2].trim();
-
-                // Tipe
                 m = b.match(/(Tipe|Type)\s*[:：]\s*(.+)/i);
                 if (m) data['Tipe'] = m[2].trim();
-
-                // Tahun
                 m = b.match(/(Tahun)\s*[:：]\s*([0-9]{4})/i);
                 if (m) data['Tahun'] = m[2];
-
-                // Warna
                 m = b.match(/(Warna)\s*[:：]\s*(.+)/i);
                 if (m) data['Warna'] = m[2].trim();
-
-                // Silinder / Cc
-                m = b.match(/(Silinder|Cc)\s*[:：]\s*([0-9]+\s*cc)/i);
-                if (m) data['Silinder'] = m[2];
-
-                // Roda
+                m = b.match(/(Silinder|Cc|Cylinder)\s*[:：]\s*([0-9]+\s*[ccCC]+)/i);
+                if (m) data['Silinder'] = m[2].toUpperCase();
                 m = b.match(/(Roda)\s*[:：]\s*([0-9]+)/i);
                 if (m) data['Roda'] = m[2];
-
-                // No. Rangka / Noka
-                m = b.match(/(No\.?\s*Rangka|Noka)\s*[:：]\s*([A-Z0-9]{8,20})/i);
+                m = b.match(/(No\.?\s*Rangka|Noka)\s*[:：]\s*([A-Z0-9]{6,})/i);
                 if (m) data['No. Rangka'] = m[2];
-
-                // No. Mesin / Nosin
-                m = b.match(/(No\.?\s*Mesin|Nosin)\s*[:：]\s*([A-Z0-9-]{6,20})/i);
+                m = b.match(/(No\.?\s*Mesin|Nosin)\s*[:：]\s*([A-Z0-9-]{5,})/i);
                 if (m) data['No. Mesin'] = m[2];
-
-                // No. BPKB
                 m = b.match(/(No\.?\s*BPKB|No\.?\s*Bpkb)\s*[:：]\s*([A-Z0-9]+)/i);
                 if (m) data['No. BPKB'] = m[2];
-
-                // No. STNK
                 m = b.match(/(No\.?\s*STNK|No\.?\s*Stnk)\s*[:：]\s*([A-Z0-9\s]+)/i);
                 if (m) data['No. STNK'] = m[2].trim();
-
-                // Tgl Daftar
                 m = b.match(/(Tgl\.?\s*Daftar|Tgl\.?\s*Reg)\s*[:：]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}\s*[0-9:]*)/i);
                 if (m) data['Tgl. Daftar'] = m[2].trim();
             }
-
             return data;
         }
 
         // === PROSES BANYAK GAMBAR SEKALIGUS ===
         document.getElementById('gambarInput').addEventListener('change', async function(e) {
             const files = Array.from(e.target.files);
-            if (files.length === 0) return;
-
-            tampilkanNotifikasi(`🖼️ Memproses ${files.length} gambar...`, 'processing');
-            tampilkanProgress(true, 0, 'Memulai...');
-
-            let berhasil = 0;
-            let gagal = 0;
-
-            for (let i = 0; i < files.length; i++) {
-                const file = files[i];
-                const persen = Math.round(((i + 1) / files.length) * 100);
-                
-                tampilkanProgress(true, persen, `Gambar ${i + 1} dari ${files.length}`);
-
-                try {
-                    const result = await Tesseract.recognize(file, 'ind', {
-                        logger: m => {
-                            const subP = Math.round(m.progress * 100);
-                            tampilkanProgress(true, Math.round(((i + (m.progress || 0)) / files.length) * 100), 
-                                `Gambar ${i + 1}: ${Math.round((m.progress || 0) * 100)}%`);
-                        }
-                    });
-
-                    const teks = result.data.text;
-                    const data = ekstrakDataDariTeks(teks);
-                    
-                    if (data['No. Plat'] !== '-') {
-                        dataKendaraan.push(data);
-                        berhasil++;
-                    } else {
-                        gagal++;
-                        console.log('Teks tidak terbaca:', teks);
-                    }
-                } catch (err) {
-                    console.error('Error OCR:', err);
-                    gagal++;
-                }
-            }
-
-            tampilkanProgress(false);
-            simpanData();
-            renderTabel();
-            tampilkanNotifikasi(`✅ Selesai! ${berhasil} data berhasil diekstrak, ${gagal} gagal`, 'success');
-            this.value = '';
-        });
-
-        // === RENDER TABEL ===
-        function renderTabel() {
-            const tbody = document.getElementById('tabelBody');
-            if (dataKendaraan.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10" class="border px-4 py-8 text-center text-gray-500">Belum ada data — pilih gambar atau impor file JSON</td></tr>';
-                updateJumlahData();
+            
+            if (sedangMemproses) {
+                tampilkanNotifikasi('⚠️ Masih ada proses yang berjalan, tunggu selesai dulu', 'warning');
+                this.value = '';
                 return;
             }
-            tbody.innerHTML = dataKendaraan.map((item, idx) => {
-                return `
-                <tr class="hover:bg-gray-50">
-                    <td class="border px-2 py-2 font-semibold">${item['No. Plat']}</td>
-                    <td class="border px-2 py-2 text-xs">${item['Nama Pemilik']}</td>
-                    <td class="border px-2 py-2 text-xs">${item['Alamat']}</td>
-                    <td class="border px-2 py-2 text-xs">${item['Merek']} ${item['Tipe']}</td>
-                    <td class="border px-2 py-2 text-center">${item['Tahun']}</td>
-                    <td class="border px-2 py-2">${item['Warna']}</td>
-                    <td class="border px-2 py-2 text-xs">${item['No. Rangka']}</td>
-                    <td class="border px-2 py-2 text-xs">${item['No. Mesin']}</td>
-                    <td class="border px-2 py-2 text-center text-xs">${item['Tgl. Daftar']}</td>
-                    <td class="border px-2 py-2 text-center">
-                        <button onclick="hapusBaris(${idx})" class="text-danger hover:text-red-800 text-sm">Hapus</button>
-                    </td>
-                </tr>
-            `}).join('');
-            updateJ
+            
+            if (files.length === 0) return;
+            
+            if (files.length > 500) {
+                tampilkanNotifikasi(`⚠️ Maksimal 500 file, bos memilih ${files.length} file`, 'warning');
+                this.value = '';
+                return;
+            }
+            
+            sedangMemproses = true;
+            tampilkanNotifikasi(`🖼️ Memproses ${files.length} gambar...`, 'processing');
+            tampilkanRingkasan(0, 0, 0);
+            tampilkanProgress(true, 0, files.length, 'Menyiapkan...');
+
+            let berhasil = 0, gagal = 0;
+            const BATCH_SIZE = 5; // Diproses 5 per 5 agar tidak macet
+
+            for (let i = 0; i < files.length; i += BATCH_SIZE) {
+                const batch = files.slice(i, i + BATCH_SIZE);
+                
+                const promises = batch.map(async (file, idx) => {
+                    const nomorUrut = i + idx + 1;
+                    try {
+                        const result = await Tesseract.recognize(file, 'ind+eng', {
+                            logger: m => {
+                                if (m.status === 'recognizing text') {
+                                    const totalProg = ((i + idx + m.progress) / files.length) * 100;
+                                    tampilkan
