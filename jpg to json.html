@@ -1,0 +1,346 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EKSTRAK GAMBAR JSON</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        success: '#16a34a',
+                        warning: '#d97706',
+                        danger: '#dc2626',
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-100 min-h-screen py-6 px-4">
+    <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-lg p-6">
+        <h1 class="text-2xl font-bold text-center text-primary mb-6">🚗 EKSTRAK GAMBAR JSON</h1>
+        
+        <!-- Notifikasi -->
+        <div id="notifikasi" class="fixed top-4 right-4 z-50 hidden transition-all duration-300">
+            <div id="notifikasiBox" class="px-5 py-3 rounded-lg shadow-lg max-w-sm">
+                <p id="notifikasiTeks" class="text-sm font-medium"></p>
+            </div>
+        </div>
+
+        <!-- Tombol Aksi -->
+        <div class="flex flex-wrap gap-3 mb-6">
+            <label class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition font-medium cursor-pointer">
+                📂 Impor File JSON
+                <input type="file" id="fileInput" accept=".json" multiple class="hidden">
+            </label>
+            <button onclick="eksporJSON()" class="bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600 transition font-medium">
+                📤 Ekspor JSON
+            </button>
+            <button onclick="simpanKeExcel()" class="bg-success text-white px-4 py-2 rounded-lg hover:bg-green-700 transition font-medium">
+                📥 Simpan ke Excel
+            </button>
+            <button onclick="tambahBaris()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition font-medium">
+                ➕ Tambah Data
+            </button>
+            <button onclick="hapusSemua()" class="bg-danger text-white px-4 py-2 rounded-lg hover:bg-red-600 transition font-medium">
+                🗑️ Hapus Semua
+            </button>
+        </div>
+
+        <!-- Tabel Data -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm border-collapse">
+                <thead>
+                    <tr class="bg-gray-800 text-white">
+                        <th class="border px-2 py-3">No. Plat</th>
+                        <th class="border px-2 py-3">Nama Pemilik</th>
+                        <th class="border px-2 py-3">Alamat</th>
+                        <th class="border px-2 py-3">Merek / Tipe</th>
+                        <th class="border px-2 py-3">Tahun</th>
+                        <th class="border px-2 py-3">Warna</th>
+                        <th class="border px-2 py-3">No. Rangka</th>
+                        <th class="border px-2 py-3">No. Mesin</th>
+                        <th class="border px-2 py-3">Tgl. Daftar</th>
+                        <th class="border px-2 py-3">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelBody">
+                    <tr>
+                        <td colspan="10" class="border px-4 py-8 text-center text-gray-500">Memuat data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Jumlah Data -->
+        <div class="mt-4 text-sm text-gray-600">
+            Total Data: <span id="jumlahData">0</span>
+        </div>
+    </div>
+
+    <script>
+        let dataKendaraan = [];
+
+        // Daftar kolom yang baku
+        const FIELD_KEYS = [
+            "No. Plat", "Nama Pemilik", "Alamat", "NIK", "No. HP", 
+            "Pekerjaan", "Merek", "Tipe", "Tahun", "Warna", "Silinder", 
+            "Roda", "No. Rangka", "No. Mesin", "No. BPKB", "No. STNK", 
+            "APM", "Tgl. Daftar"
+        ];
+
+        // Tampilkan notifikasi
+        function tampilkanNotifikasi(pesan, jenis = 'success') {
+            const notifikasi = document.getElementById('notifikasi');
+            const box = document.getElementById('notifikasiBox');
+            const teks = document.getElementById('notifikasiTeks');
+            
+            // Reset kelas
+            box.classList.remove('bg-green-100', 'text-green-800', 'bg-amber-100', 'text-amber-800', 'bg-red-100', 'text-red-800');
+            
+            if (jenis === 'success') {
+                box.classList.add('bg-green-100', 'text-green-800');
+            } else if (jenis === 'warning') {
+                box.classList.add('bg-amber-100', 'text-amber-800');
+            } else if (jenis === 'error') {
+                box.classList.add('bg-red-100', 'text-red-800');
+            }
+            
+            teks.textContent = pesan;
+            notifikasi.classList.remove('hidden');
+            
+            // Sembunyikan setelah 4 detik
+            setTimeout(() => {
+                notifikasi.classList.add('hidden');
+            }, 4000);
+        }
+
+        // Muat data dari penyimpanan lokal saat aplikasi dibuka
+        function muatData() {
+            const simpanan = localStorage.getItem('dataKendaraan');
+            if (simpanan) {
+                try {
+                    dataKendaraan = JSON.parse(simpanan);
+                } catch (e) {
+                    dataKendaraan = [];
+                    tampilkanNotifikasi('Data tersimpan rusak, dimulai dari baru', 'warning');
+                }
+            }
+            renderTabel();
+        }
+
+        // Simpan data otomatis
+        function simpanData() {
+            localStorage.setItem('dataKendaraan', JSON.stringify(dataKendaraan));
+        }
+
+        // Normalisasi format data
+        function normalisasiData(item) {
+            const hasil = {};
+            FIELD_KEYS.forEach(key => {
+                hasil[key] = item[key] || item[key.toLowerCase()] || item[key.replace(/\./g, '')] || '-';
+            });
+            return hasil;
+        }
+
+        // Tampilkan jumlah data
+        function updateJumlahData() {
+            document.getElementById('jumlahData').textContent = dataKendaraan.length;
+        }
+
+        // Tampilkan tabel
+        function renderTabel() {
+            const tbody = document.getElementById('tabelBody');
+            if (dataKendaraan.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="border px-4 py-8 text-center text-gray-500">Belum ada data — impor file JSON atau tambah data baru</td></tr>';
+                updateJumlahData();
+                return;
+            }
+            tbody.innerHTML = dataKendaraan.map((item, idx) => {
+                const d = normalisasiData(item);
+                return `
+                <tr class="hover:bg-gray-50">
+                    <td class="border px-2 py-2 font-semibold">${d['No. Plat']}</td>
+                    <td class="border px-2 py-2 text-xs">${d['Nama Pemilik']}</td>
+                    <td class="border px-2 py-2 text-xs">${d['Alamat']}</td>
+                    <td class="border px-2 py-2 text-xs">${d['Merek']} ${d['Tipe']}</td>
+                    <td class="border px-2 py-2 text-center">${d['Tahun']}</td>
+                    <td class="border px-2 py-2">${d['Warna']}</td>
+                    <td class="border px-2 py-2 text-xs">${d['No. Rangka']}</td>
+                    <td class="border px-2 py-2 text-xs">${d['No. Mesin']}</td>
+                    <td class="border px-2 py-2 text-center text-xs">${d['Tgl. Daftar']}</td>
+                    <td class="border px-2 py-2 text-center">
+                        <button onclick="hapusBaris(${idx})" class="text-danger hover:text-red-800 text-sm">Hapus</button>
+                    </td>
+                </tr>
+            `}).join('');
+            updateJumlahData();
+        }
+
+        // Impor banyak file JSON sekaligus
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+
+            let berhasil = 0;
+            let gagal = 0;
+            let totalDataBaru = 0;
+            const fileList = Array.from(files);
+            
+            tampilkanNotifikasi(`⏳ Sedang memproses ${fileList.length} file...`, 'warning');
+            
+            let prosesSelesai = 0;
+            
+            fileList.forEach(file => {
+                if (!file.name.endsWith('.json')) {
+                    gagal++;
+                    prosesSelesai++;
+                    if (prosesSelesai === fileList.length) selesaiProses();
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    try {
+                        const parsed = JSON.parse(event.target.result);
+                        let dataBaru = [];
+                        
+                        if (Array.isArray(parsed)) {
+                            dataBaru = parsed.map(item => normalisasiData(item));
+                        } else if (typeof parsed === 'object' && parsed !== null) {
+                            dataBaru = [normalisasiData(parsed)];
+                        }
+                        
+                        if (dataBaru.length > 0) {
+                            dataKendaraan = [...dataKendaraan, ...dataBaru];
+                            totalDataBaru += dataBaru.length;
+                            berhasil++;
+                        } else {
+                            gagal++;
+                        }
+                    } catch (err) {
+                        gagal++;
+                    }
+                    prosesSelesai++;
+                    if (prosesSelesai === fileList.length) selesaiProses();
+                };
+                reader.readAsText(file);
+            });
+            
+            function selesaiProses() {
+                simpanData();
+                renderTabel();
+                tampilkanNotifikasi(`✅ Berhasil memuat ${totalDataBaru} data dari ${berhasil} file`, 'success');
+            }
+            
+            this.value = '';
+        });
+
+        // Ekspor semua data ke 1 file JSON
+        function eksporJSON() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('⚠️ Tidak ada data untuk diekspor!', 'warning');
+                return;
+            }
+            
+            const dataUntukDiekspor = dataKendaraan.map(item => {
+                const hasil = {};
+                FIELD_KEYS.forEach(key => {
+                    hasil[key] = item[key] || '-';
+                });
+                return hasil;
+            });
+            
+            const tanggal = new Date().toISOString().slice(0, 10);
+            const namaFile = `Data_Kendaraan_${tanggal}_Total${dataKendaraan.length}.json`;
+            
+            const blob = new Blob([JSON.stringify(dataUntukDiekspor, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = namaFile;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            tampilkanNotifikasi(`✅ File JSON berhasil diunduh!\n📂 Nama: ${namaFile}`, 'success');
+        }
+
+        // Simpan ke Excel
+        function simpanKeExcel() {
+            if (dataKendaraan.length === 0) {
+                tampilkanNotifikasi('⚠️ Tidak ada data untuk disimpan!', 'warning');
+                return;
+            }
+            const dataUntukExcel = dataKendaraan.map(item => {
+                const hasil = {};
+                FIELD_KEYS.forEach(key => {
+                    hasil[key] = item[key] || '-';
+                });
+                return hasil;
+            });
+            const tanggal = new Date().toISOString().slice(0, 10);
+            const namaFile = `Data_Kendaraan_${tanggal}_Total${dataKendaraan.length}.xlsx`;
+            
+            const ws = XLSX.utils.json_to_sheet(dataUntukExcel);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Data Kendaraan');
+            XLSX.writeFile(wb, namaFile);
+            
+            tampilkanNotifikasi(`✅ File Excel berhasil diunduh!\n📂 Nama: ${namaFile}`, 'success');
+        }
+
+        // Tambah data baru manual
+        function tambahBaris() {
+            const plat = prompt('Masukkan Nomor Plat:');
+            if (!plat) return;
+            
+            const barisBaru = {};
+            FIELD_KEYS.forEach(key => {
+                if (key === 'No. Plat') {
+                    barisBaru[key] = plat.toUpperCase();
+                } else if (key === 'Tgl. Daftar') {
+                    barisBaru[key] = new Date().toISOString().slice(0, 10);
+                } else {
+                    barisBaru[key] = '-';
+                }
+            });
+            
+            dataKendaraan.unshift(barisBaru);
+            simpanData();
+            renderTabel();
+            tampilkanNotifikasi('✅ Data baru berhasil ditambahkan!', 'success');
+        }
+
+        // Hapus satu baris
+        function hapusBaris(index) {
+            if (confirm('Yakin ingin menghapus data ini?')) {
+                dataKendaraan.splice(index, 1);
+                simpanData();
+                renderTabel();
+                tampilkanNotifikasi('✅ Data berhasil dihapus', 'success');
+            }
+        }
+
+        // Hapus semua data
+        function hapusSemua() {
+            if (confirm('⚠️ Yakin ingin MENGHAPUS SEMUA data secara permanen? Tindakan ini tidak bisa dibatalkan!')) {
+                dataKendaraan = [];
+                simpanData();
+                renderTabel();
+                tampilkanNotifikasi('🗑️ Semua data telah dihapus', 'success');
+            }
+        }
+
+        // Inisialisasi saat aplikasi dibuka
+        muatData();
+    </script>
+</body>
+</html>
+
